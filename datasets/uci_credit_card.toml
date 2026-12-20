@@ -1,0 +1,343 @@
+# Dataset specification: UCI "Default of Credit Card Clients" (dataset 350).
+#
+# This file is the only place where this dataset's layout is described. The platform
+# reads it to map source columns to canonical names, assign types and roles, and run
+# validation rules. Supporting a different compatible dataset means writing another
+# file like this one, not changing Python code.
+#
+# Evidence labels used in comments:
+#   [UCI]    stated on the official UCI dataset page
+#   [PUB]    common public interpretation, not official
+#   (verified) confirmed by the data-quality checks on the real file, 2026-12-20
+
+[dataset]
+key = "uci_credit_card"
+name = "Default of Credit Card Clients"
+publisher = "UCI Machine Learning Repository"
+source_page = "https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients"
+download_url = "https://archive.ics.uci.edu/static/public/350/default+of+credit+card+clients.zip"
+archive_member = "default of credit card clients.xls"
+licence = "CC BY 4.0"
+citation = "Yeh, I. (2009). Default of Credit Card Clients [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C55S3H"
+population = "Existing credit-card holders of a bank in Taiwan"
+# The source file has two header rows: X1..X23 labels, then the named columns (verified 2026-12-20).
+# header_row is the 0-based row that holds the column names used in `source` below.
+header_row = 1
+# SHA-256 of the source data file, recorded from the official download on 2026-12-20.
+# Ingestion refuses a "real" file with a different hash.
+sha256 = "30c6be3abd8dcfd3e6096c828bad8c2f011238620f5369220bd60cfc82700933"
+expected_rows = 30000          # [UCI]
+observation_point = "2005-09-30"
+target_period = "2005-10"
+
+[roles]
+id = "client_id"
+target = "default_next_month"
+positive_label = 1             # 1 = default ("bad")
+
+# Monthly periods, most recent first. m1 is the month just before the target period.
+[[periods]]
+key = "m1"
+month = "2005-09"
+[[periods]]
+key = "m2"
+month = "2005-08"
+[[periods]]
+key = "m3"
+month = "2005-07"
+[[periods]]
+key = "m4"
+month = "2005-06"
+[[periods]]
+key = "m5"
+month = "2005-05"
+[[periods]]
+key = "m6"
+month = "2005-04"
+
+# ---------------------------------------------------------------------------------
+# Code sets: documented codes come from the official description; undocumented codes
+# are values known to appear in the file but not defined officially. Undocumented
+# codes are kept as delivered and flagged (treatment "keep_and_flag"); any code in
+# neither list is a validation error.
+# ---------------------------------------------------------------------------------
+[codesets.sex]
+treatment = "keep_and_flag"
+documented = { "1" = "Male", "2" = "Female" }
+undocumented = {}
+
+[codesets.education]
+treatment = "keep_and_flag"
+documented = { "1" = "Graduate school", "2" = "University", "3" = "High school", "4" = "Others" }
+undocumented = { "0" = "Undocumented code 0", "5" = "Undocumented code 5", "6" = "Undocumented code 6" }   # all three present (verified)
+
+[codesets.marital_status]
+treatment = "keep_and_flag"
+documented = { "1" = "Married", "2" = "Single", "3" = "Others" }
+undocumented = { "0" = "Undocumented code 0" }   # present (verified)
+
+[codesets.repayment_status]
+treatment = "keep_and_flag"
+documented = { "-1" = "Paid duly", "1" = "Delay 1 month", "2" = "Delay 2 months", "3" = "Delay 3 months", "4" = "Delay 4 months", "5" = "Delay 5 months", "6" = "Delay 6 months", "7" = "Delay 7 months", "8" = "Delay 8 months", "9" = "Delay 9+ months" }
+# [PUB] -2 is commonly read as "no consumption" and 0 as "revolving credit used";
+# neither reading is official. Both codes are present in every month (verified).
+undocumented = { "-2" = "Undocumented -2 (often read as no consumption)", "0" = "Undocumented 0 (often read as revolving credit)" }
+
+[codesets.default_flag]
+treatment = "reject"
+documented = { "0" = "No default", "1" = "Default" }
+undocumented = {}
+
+# ---------------------------------------------------------------------------------
+# Columns. `source` is the header in the file; `name` is the canonical name used
+# everywhere else. type: integer | numeric | code. role: id | target | profile |
+# sensitive | monthly.
+# ---------------------------------------------------------------------------------
+[[columns]]
+source = "ID"
+name = "client_id"
+type = "integer"
+role = "id"
+unique = true
+min = 1
+description = "Row identifier"
+
+[[columns]]
+source = "LIMIT_BAL"
+name = "credit_limit"
+type = "numeric"
+role = "profile"
+min = 0
+unit = "NT$"
+description = "Amount of credit given, including the individual's and family (supplementary) credit [UCI]"
+
+[[columns]]
+source = "SEX"
+name = "sex"
+type = "code"
+codeset = "sex"
+role = "sensitive"
+description = "Gender. Excluded from model inputs; used only in the performance audit"
+
+[[columns]]
+source = "EDUCATION"
+name = "education"
+type = "code"
+codeset = "education"
+role = "profile"
+description = "Education level"
+
+[[columns]]
+source = "MARRIAGE"
+name = "marital_status"
+type = "code"
+codeset = "marital_status"
+role = "profile"
+description = "Marital status"
+
+[[columns]]
+source = "AGE"
+name = "age"
+type = "integer"
+role = "sensitive"
+min = 18
+max = 100
+unit = "years"
+description = "Age in years. Excluded from model inputs; used only in the performance audit"
+
+# Repayment status. Note the source naming: PAY_0 is followed by PAY_2; there is no PAY_1 (verified).
+[[columns]]
+source = "PAY_0"
+name = "status_m1"
+type = "code"
+codeset = "repayment_status"
+role = "monthly"
+group = "repayment_status"
+period = "m1"
+description = "Repayment status in September 2005"
+
+[[columns]]
+source = "PAY_2"
+name = "status_m2"
+type = "code"
+codeset = "repayment_status"
+role = "monthly"
+group = "repayment_status"
+period = "m2"
+description = "Repayment status in August 2005"
+
+[[columns]]
+source = "PAY_3"
+name = "status_m3"
+type = "code"
+codeset = "repayment_status"
+role = "monthly"
+group = "repayment_status"
+period = "m3"
+description = "Repayment status in July 2005"
+
+[[columns]]
+source = "PAY_4"
+name = "status_m4"
+type = "code"
+codeset = "repayment_status"
+role = "monthly"
+group = "repayment_status"
+period = "m4"
+description = "Repayment status in June 2005"
+
+[[columns]]
+source = "PAY_5"
+name = "status_m5"
+type = "code"
+codeset = "repayment_status"
+role = "monthly"
+group = "repayment_status"
+period = "m5"
+description = "Repayment status in May 2005"
+
+[[columns]]
+source = "PAY_6"
+name = "status_m6"
+type = "code"
+codeset = "repayment_status"
+role = "monthly"
+group = "repayment_status"
+period = "m6"
+description = "Repayment status in April 2005"
+
+# Bill statement amounts. Negative values occur in every month (verified) and are read as credit balances.
+[[columns]]
+source = "BILL_AMT1"
+name = "bill_amt_m1"
+type = "numeric"
+role = "monthly"
+group = "bill_amount"
+period = "m1"
+unit = "NT$"
+description = "Bill statement amount, September 2005"
+
+[[columns]]
+source = "BILL_AMT2"
+name = "bill_amt_m2"
+type = "numeric"
+role = "monthly"
+group = "bill_amount"
+period = "m2"
+unit = "NT$"
+description = "Bill statement amount, August 2005"
+
+[[columns]]
+source = "BILL_AMT3"
+name = "bill_amt_m3"
+type = "numeric"
+role = "monthly"
+group = "bill_amount"
+period = "m3"
+unit = "NT$"
+description = "Bill statement amount, July 2005"
+
+[[columns]]
+source = "BILL_AMT4"
+name = "bill_amt_m4"
+type = "numeric"
+role = "monthly"
+group = "bill_amount"
+period = "m4"
+unit = "NT$"
+description = "Bill statement amount, June 2005"
+
+[[columns]]
+source = "BILL_AMT5"
+name = "bill_amt_m5"
+type = "numeric"
+role = "monthly"
+group = "bill_amount"
+period = "m5"
+unit = "NT$"
+description = "Bill statement amount, May 2005"
+
+[[columns]]
+source = "BILL_AMT6"
+name = "bill_amt_m6"
+type = "numeric"
+role = "monthly"
+group = "bill_amount"
+period = "m6"
+unit = "NT$"
+description = "Bill statement amount, April 2005"
+
+# Amounts of previous payment. Which bill each payment settles is not documented; treated as an assumption.
+[[columns]]
+source = "PAY_AMT1"
+name = "paid_amt_m1"
+type = "numeric"
+role = "monthly"
+group = "paid_amount"
+period = "m1"
+min = 0
+unit = "NT$"
+description = "Amount of previous payment, September 2005"
+
+[[columns]]
+source = "PAY_AMT2"
+name = "paid_amt_m2"
+type = "numeric"
+role = "monthly"
+group = "paid_amount"
+period = "m2"
+min = 0
+unit = "NT$"
+description = "Amount of previous payment, August 2005"
+
+[[columns]]
+source = "PAY_AMT3"
+name = "paid_amt_m3"
+type = "numeric"
+role = "monthly"
+group = "paid_amount"
+period = "m3"
+min = 0
+unit = "NT$"
+description = "Amount of previous payment, July 2005"
+
+[[columns]]
+source = "PAY_AMT4"
+name = "paid_amt_m4"
+type = "numeric"
+role = "monthly"
+group = "paid_amount"
+period = "m4"
+min = 0
+unit = "NT$"
+description = "Amount of previous payment, June 2005"
+
+[[columns]]
+source = "PAY_AMT5"
+name = "paid_amt_m5"
+type = "numeric"
+role = "monthly"
+group = "paid_amount"
+period = "m5"
+min = 0
+unit = "NT$"
+description = "Amount of previous payment, May 2005"
+
+[[columns]]
+source = "PAY_AMT6"
+name = "paid_amt_m6"
+type = "numeric"
+role = "monthly"
+group = "paid_amount"
+period = "m6"
+min = 0
+unit = "NT$"
+description = "Amount of previous payment, April 2005"
+
+[[columns]]
+source = "default payment next month"
+name = "default_next_month"
+type = "code"
+codeset = "default_flag"
+role = "target"
+description = "Default payment in the following month (1 = yes, 0 = no)"
