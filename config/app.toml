@@ -1,0 +1,23 @@
+# Application configuration. Non-secret settings only: credentials come from
+# environment variables (see .env.example). Paths are relative to the project root.
+
+[project]
+active_dataset = "uci_credit_card"
+
+[paths]
+datasets_dir = "datasets"
+data_dir = "data"
+artefacts_dir = "artefacts"
+logs_dir = "logs"
+migrations_dir = "migrations"
+
+[logging]
+level = "INFO"
+
+[split]
+# Four-way split from Blueprint v3: Train / Calibration / Threshold-validation / Test.
+seed = 42
+test_share = 0.20
+calibration_share = 0.10
+threshold_share = 0.10
+cv_folds = 5
