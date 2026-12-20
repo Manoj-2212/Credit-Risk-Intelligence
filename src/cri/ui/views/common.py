@@ -1,4 +1,5 @@
-"""Page scaffolding shared by every module."""
+"""Page scaffolding shared by every module: the context bar, the page header and the
+data notices, so every page opens the same way."""
 
 from __future__ import annotations
 
@@ -7,20 +8,48 @@ import streamlit as st
 from cri.ui import components as ui
 from cri.ui.data import Context, context_or_stop
 from cri.ui.registry import STAGES, Module, module
-from cri.ui.theme import apply_base_style
+from cri.ui.theme import STATUS, apply_base_style
+
+
+def data_source_chip(ctx: Context) -> tuple[str, str, str | None]:
+    ingest = ctx.stage("ingest")
+    if not ingest:
+        return ("Data", "Not loaded", STATUS["neutral"]["fg"])
+    if ingest.get("status") == "failed":
+        return ("Data", "Last load failed", STATUS["error"]["fg"])
+    if ingest.get("source_kind") == "synthetic":
+        return ("Data", "Synthetic", STATUS["warning"]["fg"])
+    return ("Data", "UCI source file", STATUS["pass"]["fg"])
+
+
+def model_chip(ctx: Context) -> tuple[str, str, str | None]:
+    if ctx.stage_ready("evaluation"):
+        return ("Models", "Evaluated", STATUS["pass"]["fg"])
+    if ctx.stage_ready("models"):
+        return ("Models", "Trained, not evaluated", STATUS["info"]["fg"])
+    return ("Models", "Not trained", STATUS["neutral"]["fg"])
+
+
+def context_chips(ctx: Context) -> list[tuple[str, str, str | None]]:
+    chips = [("Dataset", ctx.spec.name, None), data_source_chip(ctx)]
+    split = ctx.stage("split")
+    if split and split.get("sha256"):
+        chips.append(("Split", str(split["sha256"])[:8], None))
+    chips.append(model_chip(ctx))
+    return chips
+
+
+def open_page(crumbs: list[str], title: str, question: str, ctx: Context, mod: Module | None = None) -> None:
+    ui.context_bar(crumbs, context_chips(ctx))
+    ui.page_header(mod, title, question)
+    data_notice(ctx)
 
 
 def start_page(slug: str) -> tuple[Context, Module]:
     apply_base_style()
     ctx = context_or_stop()
     mod = module(slug)
-    meta = {"Dataset": ctx.spec.name}
-    ingest = ctx.stage("ingest")
-    if ingest:
-        meta["Data"] = "Synthetic (development)" if ingest.get("source_kind") == "synthetic" else "UCI source file"
-        meta["Loaded"] = ingest.get("updated_at", "")[:16].replace("T", " ") + " UTC"
-    ui.page_header(mod, mod.title, mod.question, meta)
-    data_notice(ctx)
+    open_page([mod.section, mod.title], mod.title, mod.question, ctx, mod)
     return ctx, mod
 
 

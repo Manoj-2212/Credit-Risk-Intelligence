@@ -9,13 +9,16 @@ from cri.ui import components as ui
 from cri.ui.data import context_or_stop
 from cri.ui.registry import MODULES, SECTIONS
 from cri.ui.theme import apply_base_style
+from cri.ui.views.common import data_source_chip, model_chip
 
-st.set_page_config(page_title="Credit Risk Intelligence", page_icon=":material/account_balance:",
+ASSETS = Path(__file__).parent / "assets"
+
+st.set_page_config(page_title="Credit Risk Intelligence", page_icon=str(ASSETS / "mark.svg"),
                    layout="wide", initial_sidebar_state="expanded")
 apply_base_style()
-st.logo(str(Path(__file__).parent / "assets" / "wordmark.svg"), size="large")
+st.logo(str(ASSETS / "wordmark.svg"), size="large", icon_image=str(ASSETS / "mark.svg"))
 
-pages = {"Overview": [st.Page("modules/00_home.py", title="Overview", icon=":material/dashboard:", default=True)]}
+pages = {"": [st.Page("modules/00_home.py", title="Overview", icon=":material/space_dashboard:", default=True)]}
 for section in SECTIONS:
     pages[section] = [
         st.Page(f"modules/{m.number:02d}_{m.slug}.py", title=m.title, icon=m.icon, url_path=m.slug)
@@ -25,15 +28,20 @@ navigation = st.navigation(pages)
 
 with st.sidebar:
     ctx = context_or_stop()
-    st.html(f'<div class="p2-eyebrow">Active dataset</div><div class="p2-caption">{ui.escape(ctx.spec.name)}</div>')
-    ingest = ctx.stage("ingest")
-    if ingest is None:
-        st.html(ui.badge("neutral", "No data loaded"))
-    elif ingest.get("source_kind") == "synthetic":
-        st.html(ui.badge("warning", "Synthetic data"))
-    else:
-        st.html(ui.badge("pass", "UCI source data"))
-    st.caption("Final evaluation not yet run. No model results exist.")
-    st.caption(f"Version {__version__}")
+    _, data_value, data_dot = data_source_chip(ctx)
+    _, model_value, model_dot = model_chip(ctx)
+    split = ctx.stage("split") or {}
+    st.html(
+        '<div class="cri-side">'
+        f'<div class="k">Dataset</div><div class="v">{ui.escape(ctx.spec.name)}</div>'
+        f'<div class="k">Data</div><div><span class="dot" style="background:{data_dot}"></span>'
+        f'{ui.escape(data_value)}</div>'
+        + (f'<div class="k">Split</div><div>{ui.escape(str(split.get("sha256", ""))[:12])} · seed '
+           f'{ui.escape(str(split.get("seed", "")))}</div>' if split else "")
+        + f'<div class="k">Models</div><div><span class="dot" style="background:{model_dot}"></span>'
+        f'{ui.escape(model_value)}</div>'
+        f'<div class="k">Version</div><div>{ui.escape(__version__)} · PostgreSQL 18</div>'
+        "</div>"
+    )
 
 navigation.run()

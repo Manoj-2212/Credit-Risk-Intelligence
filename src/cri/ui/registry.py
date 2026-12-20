@@ -9,6 +9,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+# Highest development phase whose pipeline stages exist in this version.
+CURRENT_PHASE = 2
+
 
 @dataclass(frozen=True)
 class Stage:
@@ -36,8 +39,10 @@ STAGES: dict[str, Stage] = {s.key: s for s in (
           "python -m cri ingest", 1),
     Stage("split", "Partition", "Train / Calibration / Threshold-validation / Test assignment and CV folds",
           "python -m cri split", 1),
-    Stage("features", "Features and EDA", "Clean and feature views, Train-only segment analysis",
+    Stage("features", "Build features", "Clean views, monthly view and the per-account feature view",
           "python -m cri features", 2),
+    Stage("eda", "Train-only analysis", "Default rates by segment with Wilson intervals, Train partition only",
+          "python -m cri eda", 2),
     Stage("models", "Train models", "Logistic Regression, WoE scorecard and LightGBM with CV results",
           "python -m cri train", 3),
     Stage("calibration", "Calibrate", "Chosen calibrator per model, fitted on the Calibration partition",
@@ -58,7 +63,7 @@ MODULES: tuple[Module, ...] = (
     Module(1, "data_quality", "Data Quality", "Data", ":material/fact_check:",
            "Which columns are unreliable, and what was done about them?", ("ingest",), 1),
     Module(2, "portfolio_overview", "Portfolio Overview", "Data", ":material/pie_chart:",
-           "Where is the default rate higher, and how sure are we?", ("split", "features"), 2),
+           "Where is the default rate higher, and how sure are we?", ("split", "features", "eda"), 2),
     Module(3, "model_comparison", "Model Comparison", "Models", ":material/compare_arrows:",
            "Does LightGBM beat the scorecard and Logistic Regression, and by how much?", ("evaluation",), 3),
     Module(4, "calibration", "Calibration", "Models", ":material/tune:",

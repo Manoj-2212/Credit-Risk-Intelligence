@@ -7,6 +7,9 @@ Commands
   ingest       validate and load the source file, write data-quality artefacts
   split        create the four-way split and CV folds
   phase1       ingest + split in one go
+  features     build the clean views and the feature materialised view
+  eda          Train-only segment analysis for the Portfolio Overview
+  phase2       features + eda
   status       show which pipeline stages have produced output
   app          start the Streamlit dashboard
 """
@@ -103,11 +106,38 @@ def cmd_phase1(args, settings) -> int:
     return cmd_split(args, settings)
 
 
+def cmd_features(args, settings) -> int:
+    from cri.features import run_features
+
+    spec = load_spec(settings.dataset_spec_path())
+    out = run_features(settings, load_database_settings(settings.root), spec)
+    cat = out["catalog"]
+    print(f"Built {out['rows']:,} feature rows, {len(cat)} features "
+          f"(S0: {int(cat['in_s0'].sum())}, S1: {int(cat['in_s1'].sum())}). SQL SHA-256 {out['sql_sha256']}")
+    return 0
+
+
+def cmd_eda(args, settings) -> int:
+    from cri.eda import run_eda
+
+    spec = load_spec(settings.dataset_spec_path())
+    out = run_eda(settings, load_database_settings(settings.root), spec)
+    k = out["kpis"].iloc[0]
+    print(f"Train partition: {int(k.accounts):,} accounts, default rate {k.default_rate:.2%} "
+          f"(95% CI {k.ci_low:.2%} to {k.ci_high:.2%}); {len(out['rates'])} segment levels written")
+    return 0
+
+
+def cmd_phase2(args, settings) -> int:
+    cmd_features(args, settings)
+    return cmd_eda(args, settings)
+
+
 def cmd_status(args, settings) -> int:
     spec = load_spec(settings.dataset_spec_path())
     stages = artefacts.read_manifest(settings.dataset_artefacts(spec.key)).get("stages", {})
     print(f"Dataset: {spec.name} ({spec.key})")
-    for stage in ("ingest", "split"):
+    for stage in ("ingest", "split", "features", "eda"):
         rec = stages.get(stage)
         if not rec:
             print(f"  {stage:<8} not run")
@@ -144,6 +174,9 @@ def build_parser() -> argparse.ArgumentParser:
         group.add_argument("--synthetic", action="store_true", help="use synthetic data")
         p.set_defaults(func=func)
     sub.add_parser("split", help="create the four-way split").set_defaults(func=cmd_split)
+    sub.add_parser("features", help="build feature views").set_defaults(func=cmd_features)
+    sub.add_parser("eda", help="Train-only segment analysis").set_defaults(func=cmd_eda)
+    sub.add_parser("phase2", help="features, then eda").set_defaults(func=cmd_phase2)
     sub.add_parser("status", help="show pipeline stage status").set_defaults(func=cmd_status)
     p = sub.add_parser("app", help="start the dashboard")
     p.add_argument("streamlit_args", nargs=argparse.REMAINDER)
