@@ -81,7 +81,8 @@ def _load_and_reconcile(conn: psycopg.Connection, spec: DatasetSpec, frame: pd.D
     """Recreate the raw table and load it. Runs inside the caller's transaction."""
     table = sql.Identifier("raw", spec.raw_table)
     names = [c.name for c in spec.columns]
-    conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(table))
+    # CASCADE also drops the clean and feature views built on the old table; they are stale.
+    conn.execute(sql.SQL("DROP TABLE IF EXISTS {} CASCADE").format(table))
     conn.execute(_create_table_sql(spec))
     conn.execute(sql.SQL("COMMENT ON TABLE {} IS {}").format(
         table, sql.Literal(f"{spec.name}. Loaded by ingest run {run_id}. Values as delivered.")))
@@ -214,8 +215,12 @@ def run_ingest(settings: Settings, db: DatabaseSettings, spec: DatasetSpec, path
         "loaded_rows": run["loaded_rows"], "dataset_name": spec.name, "severity_counts": severity_counts,
     })
     if run["status"] == "succeeded":
-        # Any earlier split belongs to the previous load and is now stale.
+        # Everything downstream belongs to the previous load and is now stale.
+        from cri.features import EDA_FILES, FEATURE_FILES
+
         artefacts.remove_stage_outputs(base, "split", SPLIT_FILES)
+        artefacts.remove_stage_outputs(base, "features", FEATURE_FILES)
+        artefacts.remove_stage_outputs(base, "eda", EDA_FILES)
         log.info("Ingestion succeeded", extra={"ctx": {**ctx, "rows": len(typed)}})
         return IngestResult(run_id, "succeeded", len(typed), findings)
 

@@ -6,11 +6,11 @@ The single source of continuity between sessions. Update it at the end of every 
 
 | Item | State |
 |---|---|
-| Phase | **Phase 1 complete and pushed.** Next: Phase 2 (features, EDA and leakage), after Manoj runs Phase 1 on Windows 11 and approves the Phase 2 plan |
+| Phase | **Phase 2 complete and pushed** (features, Train-only EDA, leakage tests, Portfolio Overview, interface redesign). Next: Phase 3 (models and validation), plan first |
 | Product name | Credit Risk Intelligence (full title: Credit Risk Intelligence & Predictive Analytics Platform). Python package and command: `cri` |
 | Repository | github.com/Manoj-2212/Credit-Risk-Intelligence (private), branch `main` |
 | Data | Official UCI file downloaded and verified; SHA-256 `30c6be3a…00933` recorded in the dataset specification |
-| Results | None. No model has been trained; no metric may be quoted |
+| Results | Descriptive Train-only statistics only. No model has been trained; no model metric may be quoted |
 
 ## Phase 1 outcome
 
@@ -35,6 +35,25 @@ Verified on the real file (2026-12-20, PostgreSQL 18.7):
 Tests: 62 passing (39 unit, 8 PostgreSQL 18 integration, 15 dashboard). Dashboard reviewed in a browser at 1440 px.
 
 Open items carried to Phase 2: month-to-month comparability of repayment codes (code 1 almost only in September); treatment of undocumented codes in models (D4); payment-to-bill alignment assumption; Manoj to confirm D14 and run Phase 1 on Windows (the split hash must match). Manoj's PC (ready): Windows 11, Git 2.53, Python 3.13.3, Docker 29.10.2, Docker Compose 5.8.1.
+
+## Phase 2 outcome
+
+Built: `features.py` generates SQL from the dataset specification for a clean view, a long monthly view and a per-account materialised view with 29 features (S0 profile-only: 5; S1 profile plus six-month behaviour: 29), plus a separate audit view for sex and age. `partitions.py` is the only path to labels and refuses Test. `eda.py` computes Train-only segment default rates with Wilson intervals. Migration `0004` adds `meta.feature_builds`, `meta.partition_access_log`, `meta.eda_runs` and `meta.eda_segment_rates`. Commands: `python -m cri features`, `eda`, `phase2`. The Streamlit interface was redesigned (D25) and Portfolio Overview completed.
+
+Verified on the real file (2026-12-20, PostgreSQL 18.7):
+
+| Check | Outcome |
+|---|---|
+| Feature view | 30,000 rows, 29 features; SQL SHA-256 `7d2b5c0ef704dd256b5ac6a5363145b9473055b9027f14a1a9c2c4a7b0488d19`, identical on rebuild |
+| Train portfolio | 18,000 accounts, 3,982 defaults, 22.12% (95% CI 21.52% to 22.73%) |
+| Strongest segments (Train, descriptive) | Latest status "2 months late" 69.5% vs "No consumption" 12.5%; worst 6-month delay 3+ months 61.8% vs none 11.4%; credit limit NT$10k–50k 36.8% vs NT$270k+ 12.9% |
+| Small samples | 4 of 36 levels flagged (education other/unknown, marital other/unknown, 3+ months late latest, inactive all six months) |
+| Missing by design | `months_since_delay2plus` NULL for 72.1% (never 2+ months late); payment ratios NULL when no bill was due |
+| Extreme values | Payment ratios up to 4,444; capping is a Phase 3 fold-level step (D21) |
+
+Tests: 85 passing (unit, PostgreSQL 18 integration, dashboard). New Phase 2 tests: feature SQL never references the target, sex or age; independent pandas recomputation of 200 accounts (relative tolerance 1e-9); label invariance; subset invariance; partition guard and log; EDA unchanged when every non-Train label is flipped; reingest drops stale feature views; Wilson intervals match statsmodels; Portfolio Overview and Home render real artefacts and honest empty states. Dashboard reviewed in a browser at 1440 and 1366 px.
+
+Carried to Phase 3: fold-level imputation and capping; payment-alignment sensitivity (A1); revisit the 10:1 illustrative cost ratio at a 22% default rate; D14 still provisional.
 
 ## Fixed decisions (carried forward, do not reopen without a technical reason)
 
@@ -104,3 +123,4 @@ Everything not listed above is unchanged from v3.
 - 2026-12-20: Reviewed Blueprint v3 and Review Pack; recorded the UCI-driven changes and the Phase 1 plan.
 - 2026-12-20: Built and tested Phase 1; verified the real UCI file.
 - 2026-12-20: Renamed the product to Credit Risk Intelligence (package `cri`, decision D17), re-ran the real-data pipeline (identical split hash) and all 62 tests, pushed to Manoj-2212/Credit-Risk-Intelligence.
+- 2026-12-20: Manoj verified Phase 1 on Windows 11 (62 tests, matching split). Built Phase 2 (features, partition guard, Train-only EDA, leakage tests, D18–D24) and the interface redesign (D25); 85 tests passing; pushed.

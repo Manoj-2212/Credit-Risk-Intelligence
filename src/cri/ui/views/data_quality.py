@@ -53,19 +53,22 @@ def render() -> None:
 def _kpis(ingest: dict, findings: pd.DataFrame, recon: pd.DataFrame | None) -> None:
     counts = findings["severity"].value_counts()
     loaded = ingest.get("loaded_rows")
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Rows loaded", ui.fmt_int(loaded) if loaded is not None else "None", border=True,
-              help="Rows written to the raw table in PostgreSQL by the last ingestion run.")
     if recon is not None and bool(recon["matches"].all()):
-        c1.caption("Reconciled with the source file")
+        load_sub = "Reconciled with the source file"
     elif loaded is None:
-        c1.caption("Nothing loaded: blocking findings")
-    c2.metric("Blocking errors", int(counts.get("error", 0)), border=True,
-              help="Any error stops the load. Nothing is dropped or repaired silently.")
-    c3.metric("Warnings", int(counts.get("warning", 0)), border=True,
-              help="Need a recorded decision; they do not block loading.")
-    c4.metric("Checks passed", f"{int(counts.get('pass', 0))} of {len(findings)}", border=True,
-              help="Every check that ran, including those that found nothing.")
+        load_sub = "Nothing loaded: blocking findings"
+    else:
+        load_sub = "Reconciliation not available"
+    errors = int(counts.get("error", 0))
+    ui.kpi_strip([
+        ui.Kpi("Rows loaded", ui.fmt_int(loaded) if loaded is not None else "None", load_sub),
+        ui.Kpi("Blocking errors", str(errors), "Any error stops the load",
+               swatch=theme.STATUS["error" if errors else "pass"]["fg"]),
+        ui.Kpi("Warnings", str(int(counts.get("warning", 0))), "Each has a recorded decision",
+               swatch=theme.STATUS["warning"]["fg"] if counts.get("warning", 0) else None),
+        ui.Kpi("Checks passed", f"{int(counts.get('pass', 0))} of {len(findings)}", "Every check that ran"),
+        ui.Kpi("Source file", str(ingest.get("source_sha256", ""))[:12] or "—", "SHA-256 prefix"),
+    ])
 
 
 def _findings(findings: pd.DataFrame) -> None:
@@ -77,26 +80,22 @@ def _findings(findings: pd.DataFrame) -> None:
                       key="dq_severity")
     view = findings[findings["severity"].isin(chosen or [])].copy()
     if view.empty:
-        st.info("No findings match the selected severities.", icon=":material/filter_alt_off:")
+        st.html('<p class="cri-caption">No findings match the selected severities.</p>')
         return
     view["order"] = view["severity"].map({s: i for i, s in enumerate(SEVERITY_ORDER)})
     view = view.sort_values(["order", "check_id", "column"], na_position="first")
-    view["severity"] = view["severity"].map(SEVERITY_LABEL)
+    view["sev"] = view["severity"].map(lambda s: (s, SEVERITY_LABEL[s]))
     view["column"] = view["column"].fillna("(whole table)")
-    st.dataframe(
-        view[["severity", "title", "column", "affected_rows", "share", "detail", "treatment", "reason"]],
-        hide_index=True, width="stretch",
-        column_config={
-            "severity": st.column_config.TextColumn("Severity", width="small"),
-            "title": st.column_config.TextColumn("Check", width="medium"),
-            "column": st.column_config.TextColumn("Column", width="small"),
-            "affected_rows": st.column_config.NumberColumn("Rows", format="localized", width="small"),
-            "share": st.column_config.NumberColumn("Share", format="percent", width="small"),
-            "detail": st.column_config.TextColumn("Detail", width="medium"),
-            "treatment": st.column_config.TextColumn("Treatment", width="medium"),
-            "reason": st.column_config.TextColumn("Reason", width="large"),
-        },
-    )
+    ui.table(view, [
+        ui.Col("sev", "Severity", "badge"),
+        ui.Col("title", "Check", "strong"),
+        ui.Col("column", "Column", "mono"),
+        ui.Col("affected_rows", "Rows", "int"),
+        ui.Col("share", "Share", "pct"),
+        ui.Col("detail", "Detail", "wrap"),
+        ui.Col("treatment", "Treatment", "wrap"),
+        ui.Col("reason", "Reason", "wrap"),
+    ], max_height=620)
 
 
 def _profile(ctx: Context, profile: pd.DataFrame | None) -> None:
@@ -148,11 +147,45 @@ def _codes(ctx: Context, codes: pd.DataFrame | None) -> None:
         _monthly_code_heatmap(data, labels[group])
     else:
         _code_bars(data, labels[group])
+    _grouping(ctx, data)
     with st.expander("Table view", expanded=False):
         st.dataframe(data[["column", "month", "code", "label", "status_label", "count", "share"]], hide_index=True,
                      width="stretch", column_config={
                          "status_label": "Status", "share": st.column_config.NumberColumn("Share", format="percent"),
                          "count": st.column_config.NumberColumn("Count", format="localized")})
+
+
+def _grouping(ctx: Context, data: pd.DataFrame) -> None:
+    """How each code is grouped for the feature views (from the dataset specification)."""
+    codeset_name = None
+    for column in data["column"].unique():
+        try:
+            codeset_name = ctx.spec.column(column).codeset
+        except Exception:
+            continue
+        if codeset_name:
+            break
+    codeset = ctx.spec.codesets.get(codeset_name) if codeset_name else None
+    if codeset is None or not codeset.groups:
+        return
+    from cri.eda import GROUP_NAMES
+    rows = []
+    for group, codes in codeset.groups.items():
+        undocumented = [c for c in codes if c not in codeset.documented]
+        rows.append({
+            "group": GROUP_NAMES.get(group, group.replace("_", " ").capitalize()),
+            "codes": ", ".join(str(c) for c in codes),
+            "undoc": ("warning", "Includes " + ", ".join(str(c) for c in undocumented)) if undocumented
+            else ("pass", "Documented only"),
+        })
+    ui.section("Treatment in the feature views",
+               "Codes are grouped as declared in the dataset specification. Undocumented codes are kept and also "
+               "flagged in their own feature, never recoded silently.")
+    ui.table(pd.DataFrame(rows), [
+        ui.Col("group", "Feature group", "strong"),
+        ui.Col("codes", "Source codes", "mono"),
+        ui.Col("undoc", "Undocumented codes", "badge"),
+    ])
 
 
 def _monthly_code_heatmap(data: pd.DataFrame, title: str) -> None:
@@ -178,7 +211,7 @@ def _monthly_code_heatmap(data: pd.DataFrame, title: str) -> None:
         text=alt.Text("share:Q", format=".1%"),
         color=alt.condition(alt.datum.share > 0.25, alt.value("#ffffff"), alt.value(theme.INK)),
     ).transform_filter(alt.datum.share >= 0.005)
-    st.altair_chart((cells + text).properties(height=34 * len(order) + 30), width="stretch")
+    theme.chart((cells + text).properties(height=34 * len(order) + 30))
 
 
 def _code_bars(data: pd.DataFrame, title: str) -> None:
@@ -196,7 +229,7 @@ def _code_bars(data: pd.DataFrame, title: str) -> None:
                  alt.Tooltip("count:Q", title="Count", format=","),
                  alt.Tooltip("share:Q", title="Share", format=".2%")],
     )
-    st.altair_chart(chart.properties(height=44 * len(data) + 40), width="stretch")
+    theme.chart(chart.properties(height=44 * len(data) + 40))
 
 
 def _reconciliation(recon: pd.DataFrame | None, ingest: dict) -> None:
@@ -215,13 +248,13 @@ def _reconciliation(recon: pd.DataFrame | None, ingest: dict) -> None:
               f"{len(recon)} totals compared between the file as read and the PostgreSQL table "
               + ("; all equal." if ok else "; see the rows marked No."))
     view = recon.copy()
-    view["matches"] = view["matches"].map({True: "Yes", False: "No"})
-    st.dataframe(view, hide_index=True, width="stretch", column_config={
-        "item": st.column_config.TextColumn("Total", width="large"),
-        "source": st.column_config.NumberColumn("Source file", format="localized"),
-        "database": st.column_config.NumberColumn("PostgreSQL", format="localized"),
-        "matches": st.column_config.TextColumn("Equal", width="small"),
-    })
+    view["equal"] = view["matches"].map(lambda m: ("pass", "Equal") if m else ("error", "Mismatch"))
+    ui.table(view, [
+        ui.Col("item", "Total", "strong"),
+        ui.Col("source", "Source file", "int"),
+        ui.Col("database", "PostgreSQL", "int"),
+        ui.Col("equal", "Result", "badge"),
+    ])
 
 
 def _guide() -> None:
@@ -237,7 +270,7 @@ nothing.
 **Undocumented codes.** The official description defines repayment status as −1 (paid duly) and 1–9 (months of
 delay). The file also contains −2 and 0, and education and marital status contain codes the description does not
 define. These are kept exactly as delivered and flagged, never merged silently into a documented code. How each is
-treated in the models is decided in Phase 2 from Train-only evidence and recorded here.
+grouped for the feature views is shown under Coded values and recorded in docs/DECISIONS.md.
 
 **Why rows are never dropped silently.** Every excluded or changed value must have a count and a reason, so the
 effect of each decision can be audited.

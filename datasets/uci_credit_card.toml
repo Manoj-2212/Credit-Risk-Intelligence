@@ -56,6 +56,26 @@ key = "m6"
 month = "2005-04"
 
 # ---------------------------------------------------------------------------------
+# Feature library mapping. The behaviour features are defined once for a canonical
+# credit-card account (credit limit + monthly repayment status, bill and payment).
+# This table says which columns of this dataset play those parts.
+# ---------------------------------------------------------------------------------
+[features]
+credit_limit = "credit_limit"
+status_group = "repayment_status"
+bill_group = "bill_amount"
+paid_group = "paid_amount"
+profile_categoricals = ["education", "marital_status"]
+# Repayment code 1 appears almost only in the latest month (verified), so counts across
+# months use "delay of at least this many months", which every month records alike.
+cross_month_delay_threshold = 2
+# Assumption A1: the payment recorded in month m settles the bill of the previous month
+# (m + 1 in this file's numbering). Alternative: "same_period".
+payment_settles = "previous_period"
+# Age bands for the performance audit only (never model inputs).
+age_bands = [21, 30, 40, 50, 60]
+
+# ---------------------------------------------------------------------------------
 # Code sets: documented codes come from the official description; undocumented codes
 # are values known to appear in the file but not defined officially. Undocumented
 # codes are kept as delivered and flagged (treatment "keep_and_flag"); any code in
@@ -70,11 +90,15 @@ undocumented = {}
 treatment = "keep_and_flag"
 documented = { "1" = "Graduate school", "2" = "University", "3" = "High school", "4" = "Others" }
 undocumented = { "0" = "Undocumented code 0", "5" = "Undocumented code 5", "6" = "Undocumented code 6" }   # all three present (verified)
+# Feature grouping (decided from documentation status and frequency, never from default rates):
+# "Others" and the undocumented codes each hold under 2% of accounts and have no agreed meaning.
+groups = { "graduate_school" = [1], "university" = [2], "high_school" = [3], "other_unknown" = [4, 0, 5, 6] }
 
 [codesets.marital_status]
 treatment = "keep_and_flag"
 documented = { "1" = "Married", "2" = "Single", "3" = "Others" }
 undocumented = { "0" = "Undocumented code 0" }   # present (verified)
+groups = { "married" = [1], "single" = [2], "other_unknown" = [3, 0] }
 
 [codesets.repayment_status]
 treatment = "keep_and_flag"
@@ -82,6 +106,8 @@ documented = { "-1" = "Paid duly", "1" = "Delay 1 month", "2" = "Delay 2 months"
 # [PUB] -2 is commonly read as "no consumption" and 0 as "revolving credit used";
 # neither reading is official. Both codes are present in every month (verified).
 undocumented = { "-2" = "Undocumented -2 (often read as no consumption)", "0" = "Undocumented 0 (often read as revolving credit)" }
+# -2 and 0 are large groups, so they keep their own levels. Delays of 3+ months are rare and grouped.
+groups = { "no_consumption" = [-2], "paid_duly" = [-1], "revolving" = [0], "delay_1" = [1], "delay_2" = [2], "delay_3plus" = [3, 4, 5, 6, 7, 8, 9] }
 
 [codesets.default_flag]
 treatment = "reject"

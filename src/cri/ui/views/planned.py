@@ -5,9 +5,11 @@ Later phases replace this with the real view for the module."""
 
 from __future__ import annotations
 
+import pandas as pd
 import streamlit as st
 
 from cri.ui import components as ui
+from cri.ui.registry import STAGES
 from cri.ui.views.common import missing_module, start_page
 
 PLANNED_CONTENT = {
@@ -49,8 +51,19 @@ PLANNED_CONTENT = {
 def render(slug: str) -> None:
     ctx, mod = start_page(slug)
     if missing_module(ctx, mod):
-        items = "".join(f"<li>{ui.escape(x)}</li>" for x in PLANNED_CONTENT.get(slug, []))
-        st.html(f'<div class="p2-section">What this module will show</div><ul class="p2-kv">{items}</ul>')
+        left, right = st.columns([3, 2], gap="large")
+        with left:
+            ui.section("What this module will show", aside=f"Planned for Phase {mod.phase}")
+            ui.bullet_list(PLANNED_CONTENT.get(slug, []))
+        with right:
+            ui.section("Pipeline stages it needs")
+            rows = []
+            for key in mod.stages:
+                stage = STAGES[key]
+                done = ctx.stage_ready(key)
+                rows.append({"stage": stage.label,
+                             "status": ("pass", "Done") if done else ("neutral", f"Phase {stage.phase}")})
+            ui.table(pd.DataFrame(rows), [ui.Col("stage", "Stage", "strong"), ui.Col("status", "Status", "badge")])
         return
-    st.info("The pipeline output exists, but this module's view arrives in a later phase.",
-            icon=":material/construction:")
+    ui.banner("info", "Output exists.", "The pipeline output exists, but this module's view arrives in a later "
+                                         "phase.")

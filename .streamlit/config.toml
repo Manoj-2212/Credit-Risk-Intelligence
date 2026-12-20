@@ -8,23 +8,39 @@ showErrorDetails = "type"
 [runner]
 magicEnabled = false
 
+[server]
+# Serves app/static (the self-hosted Inter font). Nothing else is placed there.
+enableStaticServing = true
+
 [theme]
 base = "light"
+font = "Inter, 'Segoe UI', system-ui, sans-serif"
+headingFont = "Inter, 'Segoe UI', system-ui, sans-serif"
+codeFont = "'Cascadia Mono', Consolas, 'SFMono-Regular', monospace"
 primaryColor = "#1b64be"
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f4f6f9"
-textColor = "#1a1f26"
+secondaryBackgroundColor = "#f3f5f8"
+textColor = "#172030"
 linkColor = "#1b64be"
-borderColor = "#e1e5ea"
+borderColor = "#dfe3e9"
 showWidgetBorder = true
 baseRadius = "6px"
-baseFontSize = 15
-metricValueFontSize = "1.9rem"
-metricValueFontWeight = 600
-headingFontWeights = [650, 600, 600, 600, 600, 600]
-dataframeHeaderBackgroundColor = "#f4f6f9"
+baseFontSize = 14
+headingFontWeights = [650, 650, 600, 600, 600, 600]
+dataframeHeaderBackgroundColor = "#f3f5f8"
 chartCategoricalColors = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/Inter-latin-var.woff2"
+weight = "400 700"
+style = "normal"
+
 [theme.sidebar]
-backgroundColor = "#f7f8fa"
-secondaryBackgroundColor = "#eef1f5"
+backgroundColor = "#0f1b2d"
+secondaryBackgroundColor = "#1a2940"
+textColor = "#c7d1de"
+primaryColor = "#7fb5f2"
+linkColor = "#9cc6f5"
+borderColor = "#24354f"
+codeBackgroundColor = "#1a2940"

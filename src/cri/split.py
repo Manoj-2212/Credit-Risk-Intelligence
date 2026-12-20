@@ -154,6 +154,9 @@ def run_split(settings: Settings, db: DatabaseSettings, spec: DatasetSpec, *, db
     (base / "split" / "split_assignment.csv").write_bytes(assignment_csv(assignment))
     artefacts.write_frame(base, "split/partition_summary.parquet", summary)
     artefacts.write_frame(base, "split/fold_summary.parquet", folds)
+    from cri.features import EDA_FILES
+
+    artefacts.remove_stage_outputs(base, "eda", EDA_FILES)   # Train-only analysis used the old split
     artefacts.update_manifest(base, "split", {
         "split_id": split_id, "sha256": digest, "ingest_run_id": ingest["run_id"], "seed": settings.split.seed,
         "shares": shares, "cv_folds": settings.split.cv_folds, "rows": len(assignment),

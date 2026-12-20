@@ -28,6 +28,13 @@ class CodeSet:
     treatment: str
     documented: dict[int, str]
     undocumented: dict[int, str]
+    groups: dict[str, tuple[int, ...]] = field(default_factory=dict)
+
+    def group_of(self, code: int) -> str | None:
+        for name, codes in self.groups.items():
+            if code in codes:
+                return name
+        return None
 
     @property
     def all_codes(self) -> dict[int, str]:
@@ -77,6 +84,7 @@ class DatasetSpec:
     columns: tuple[ColumnSpec, ...]
     codesets: dict[str, CodeSet]
     periods: tuple[Period, ...] = field(default_factory=tuple)
+    features: dict = field(default_factory=dict)
 
     # --- convenience -----------------------------------------------------------
     @property
@@ -156,7 +164,20 @@ def load_spec(path: Path) -> DatasetSpec:
         overlap = set(documented) & set(undocumented)
         if overlap:
             raise ConfigError(f"{where}: codeset '{name}' lists {sorted(overlap)} as both documented and undocumented")
-        codesets[name] = CodeSet(name, treatment, documented, undocumented)
+        groups: dict[str, tuple[int, ...]] = {}
+        for gname, gcodes in (body.get("groups") or {}).items():
+            if not _NAME_RE.match(gname):
+                raise ConfigError(f"{where}: group '{gname}' in codeset '{name}' must be lower_snake_case")
+            try:
+                groups[gname] = tuple(int(c) for c in gcodes)
+            except (TypeError, ValueError) as exc:
+                raise ConfigError(f"{where}: group '{gname}' in codeset '{name}' must list integer codes") from exc
+        if groups:
+            listed = [c for codes in groups.values() for c in codes]
+            all_codes = set(documented) | set(undocumented)
+            if len(listed) != len(set(listed)) or set(listed) != all_codes:
+                raise ConfigError(f"{where}: groups of codeset '{name}' must cover every code exactly once")
+        codesets[name] = CodeSet(name, treatment, documented, undocumented, groups)
 
     periods = tuple(Period(str(p["key"]), str(p["month"])) for p in doc.get("periods", []))
     period_keys = {p.key for p in periods}
@@ -226,4 +247,5 @@ def load_spec(path: Path) -> DatasetSpec:
         columns=tuple(columns),
         codesets=codesets,
         periods=periods,
+        features=doc.get("features") or {},
     )
