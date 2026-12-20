@@ -9,13 +9,13 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from p2plus import artefacts
-from p2plus.ingest import DQ_FILES, _write_dq_artefacts
-from p2plus.profiling import code_values, column_profile
-from p2plus.split import make_split, summarise
-from p2plus.synthetic import generate_frame
-from p2plus.ui.registry import MODULES
-from p2plus.validation import coerce_types, validate
+from cri import artefacts
+from cri.ingest import DQ_FILES, _write_dq_artefacts
+from cri.profiling import code_values, column_profile
+from cri.split import make_split, summarise
+from cri.synthetic import generate_frame
+from cri.ui.registry import MODULES
+from cri.validation import coerce_types, validate
 
 APP = Path(__file__).resolve().parents[2] / "app"
 MODULE_FILES = sorted((APP / "modules").glob("*.py"))
@@ -34,7 +34,7 @@ def _run(path: Path) -> AppTest:
 
 @pytest.fixture
 def empty_artefacts(tmp_path, monkeypatch):
-    monkeypatch.setenv("P2PLUS_ARTEFACTS_DIR", str(tmp_path / "artefacts"))
+    monkeypatch.setenv("CRI_ARTEFACTS_DIR", str(tmp_path / "artefacts"))
     return tmp_path / "artefacts"
 
 
@@ -42,7 +42,7 @@ def empty_artefacts(tmp_path, monkeypatch):
 def phase1_artefacts(tmp_path, monkeypatch, spec):
     """Artefacts as ingest + split would write them, built from synthetic data."""
     base_dir = tmp_path / "artefacts"
-    monkeypatch.setenv("P2PLUS_ARTEFACTS_DIR", str(base_dir))
+    monkeypatch.setenv("CRI_ARTEFACTS_DIR", str(base_dir))
     base = base_dir / spec.key
     frame = generate_frame(spec, 3000, seed=4)
     raw = frame.rename(columns={c.name: c.source for c in spec.columns}).astype(object)
@@ -55,7 +55,7 @@ def phase1_artefacts(tmp_path, monkeypatch, spec):
                                                "spec_sha256": spec.sha256_of_spec, "rows": 3000,
                                                "loaded_rows": 3000})
     target = pd.Series(frame["default_next_month"].to_numpy(), index=frame["client_id"].to_numpy())
-    from p2plus.settings import SplitSettings
+    from cri.settings import SplitSettings
     cfg = SplitSettings(42, 0.2, 0.1, 0.1, 5)
     assignment = make_split(frame["client_id"].to_numpy(), target.to_numpy(), cfg)
     summary, folds = summarise(assignment, target)

@@ -16,9 +16,9 @@ from typing import Iterator
 import psycopg
 from psycopg import sql
 
-from p2plus.errors import DatabaseError
-from p2plus.logging_setup import get_logger
-from p2plus.settings import DatabaseSettings
+from cri.errors import DatabaseError
+from cri.logging_setup import get_logger
+from cri.settings import DatabaseSettings
 
 log = get_logger("db")
 _MIGRATION_RE = re.compile(r"^(\d{4})_[a-z0-9_]+\.sql$")

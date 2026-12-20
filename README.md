@@ -1,4 +1,4 @@
-# P2+ Credit Risk Intelligence
+# Credit Risk Intelligence & Predictive Analytics Platform
 
 A validation-first credit-risk analytics platform built on PostgreSQL 18 and Streamlit. It estimates default probabilities, compares Logistic Regression, a Weight-of-Evidence scorecard and LightGBM, calibrates and explains them, and simulates cutoff decisions under cost assumptions you set.
 
@@ -41,8 +41,8 @@ docker compose version
 
 ```powershell
 cd $HOME\Documents
-git clone https://github.com/Manoj-2212/p2plus-credit-risk.git
-cd p2plus-credit-risk
+git clone https://github.com/Manoj-2212/Credit-Risk-Intelligence.git
+cd Credit-Risk-Intelligence
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
@@ -82,14 +82,14 @@ docker compose ps
 Wait until the status shows `healthy` (about 10 seconds), then create the schemas:
 
 ```powershell
-python -m p2plus init-db
+python -m cri init-db
 ```
 
 ### 5. Download, validate and load the data
 
 ```powershell
-python -m p2plus fetch
-python -m p2plus phase1
+python -m cri fetch
+python -m cri phase1
 ```
 
 `fetch` downloads the official archive and refuses any file whose SHA-256 differs from the one recorded in `datasets/uci_credit_card.toml`. `phase1` validates and loads the file, writes the data-quality results and creates the split. The split hash should be:
@@ -100,7 +100,7 @@ python -m p2plus phase1
 
 If your hash differs, tell me: the split is meant to be identical on every machine.
 
-To try everything without the real file, use `python -m p2plus phase1 --synthetic`. The dashboard then shows a *Synthetic data* warning on every page.
+To try everything without the real file, use `python -m cri phase1 --synthetic`. The dashboard then shows a *Synthetic data* warning on every page.
 
 ### 6. Run the tests
 
@@ -113,7 +113,7 @@ Database tests create and drop their own temporary databases, so they never touc
 ### 7. Open the dashboard
 
 ```powershell
-python -m p2plus app
+python -m cri app
 ```
 
 Then open <http://localhost:8501>. Stop it with `Ctrl+C`.
@@ -123,10 +123,10 @@ Then open <http://localhost:8501>. Stop it with `Ctrl+C`.
 | Command | What it does |
 |---|---|
 | `docker compose up -d` / `docker compose down` | Start / stop PostgreSQL (data is kept in a Docker volume) |
-| `python -m p2plus status` | Which pipeline stages have run |
-| `python -m p2plus ingest` | Re-validate and reload the source file (removes the old split) |
-| `python -m p2plus split` | Recreate the split |
-| `python -m p2plus app` | Start the dashboard |
+| `python -m cri status` | Which pipeline stages have run |
+| `python -m cri ingest` | Re-validate and reload the source file (removes the old split) |
+| `python -m cri split` | Recreate the split |
+| `python -m cri app` | Start the dashboard |
 | `python -m pytest` | Run all tests |
 
 ### Troubleshooting
@@ -138,7 +138,7 @@ Then open <http://localhost:8501>. Stop it with `Ctrl+C`.
 | `Environment variable POSTGRES_PASSWORD is not set` | Step 3: create `.env` from `.env.example` |
 | `password authentication failed` after changing `.env` | The password is fixed when the volume is first created. Either restore the old password or reset the database with `docker compose down -v` (this deletes the loaded data; reload with `phase1`) |
 | `Download failed` | Download the zip from the UCI page manually and put `default of credit card clients.xls` in `data\raw\uci_credit_card\` |
-| `ModuleNotFoundError: p2plus` | Activate the virtual environment and run `pip install -e .` |
+| `ModuleNotFoundError: cri` | Activate the virtual environment and run `pip install -e .` |
 
 ## Project layout
 
@@ -146,7 +146,7 @@ Then open <http://localhost:8501>. Stop it with `Ctrl+C`.
 config/app.toml           non-secret settings (paths, split shares, seed)
 datasets/*.toml           dataset specifications: the only dataset-specific code
 migrations/*.sql          numbered schema migrations, applied once each
-src/p2plus/               the Python package
+src/cri/               the Python package
   spec.py                 load and check a dataset specification
   source.py               read and download source files
   validation.py           type conversion and validation rules -> findings

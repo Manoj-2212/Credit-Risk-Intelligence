@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from p2plus.spec import DatasetSpec
+from cri.spec import DatasetSpec
 
 
 def column_profile(frame: pd.DataFrame, spec: DatasetSpec) -> pd.DataFrame:

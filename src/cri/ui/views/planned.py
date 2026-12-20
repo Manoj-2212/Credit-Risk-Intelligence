@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import streamlit as st
 
-from p2plus.ui import components as ui
-from p2plus.ui.views.common import missing_module, start_page
+from cri.ui import components as ui
+from cri.ui.views.common import missing_module, start_page
 
 PLANNED_CONTENT = {
     "model_comparison": [

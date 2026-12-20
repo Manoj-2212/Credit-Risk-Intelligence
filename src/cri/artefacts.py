@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from p2plus.errors import ArtefactMissingError
+from cri.errors import ArtefactMissingError
 
 MANIFEST = "manifest.json"
 

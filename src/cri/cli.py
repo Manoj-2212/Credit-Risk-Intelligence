@@ -1,4 +1,4 @@
-"""Command-line entry point: python -m p2plus <command>.
+"""Command-line entry point: python -m cri <command>.
 
 Commands
   init-db      apply database migrations (checks the server is PostgreSQL 18)
@@ -18,11 +18,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from p2plus import __version__, artefacts
-from p2plus.errors import P2PlusError
-from p2plus.logging_setup import configure_logging, get_logger
-from p2plus.settings import load_database_settings, load_settings
-from p2plus.spec import load_spec
+from cri import __version__, artefacts
+from cri.errors import CRIError
+from cri.logging_setup import configure_logging, get_logger
+from cri.settings import load_database_settings, load_settings
+from cri.spec import load_spec
 
 log = get_logger("cli")
 
@@ -32,12 +32,12 @@ def _synthetic_path(settings, spec) -> Path:
 
 
 def _resolve_source(args, settings, spec) -> tuple[Path, str]:
-    from p2plus.source import default_source_path
+    from cri.source import default_source_path
 
     if args.synthetic:
         path = _synthetic_path(settings, spec)
         if not path.is_file():
-            from p2plus.synthetic import write_source_csv
+            from cri.synthetic import write_source_csv
 
             write_source_csv(spec, path)
             log.info("Synthetic source written", extra={"ctx": {"path": str(path)}})
@@ -47,7 +47,7 @@ def _resolve_source(args, settings, spec) -> tuple[Path, str]:
 
 
 def cmd_init_db(args, settings) -> int:
-    from p2plus.db import apply_migrations, connect
+    from cri.db import apply_migrations, connect
 
     with connect(load_database_settings(settings.root)) as conn:
         applied = apply_migrations(conn, settings.migrations_dir)
@@ -57,7 +57,7 @@ def cmd_init_db(args, settings) -> int:
 
 
 def cmd_fetch(args, settings) -> int:
-    from p2plus.source import fetch_source, sha256_of
+    from cri.source import fetch_source, sha256_of
 
     spec = load_spec(settings.dataset_spec_path())
     path = fetch_source(spec, settings.data_dir, force=args.force)
@@ -66,7 +66,7 @@ def cmd_fetch(args, settings) -> int:
 
 
 def cmd_synthetic(args, settings) -> int:
-    from p2plus.synthetic import write_source_csv
+    from cri.synthetic import write_source_csv
 
     spec = load_spec(settings.dataset_spec_path())
     path = write_source_csv(spec, _synthetic_path(settings, spec), n_rows=args.rows, seed=args.seed)
@@ -75,7 +75,7 @@ def cmd_synthetic(args, settings) -> int:
 
 
 def cmd_ingest(args, settings) -> int:
-    from p2plus.ingest import run_ingest
+    from cri.ingest import run_ingest
 
     spec = load_spec(settings.dataset_spec_path())
     path, kind = _resolve_source(args, settings, spec)
@@ -89,7 +89,7 @@ def cmd_ingest(args, settings) -> int:
 
 
 def cmd_split(args, settings) -> int:
-    from p2plus.split import run_split
+    from cri.split import run_split
 
     spec = load_spec(settings.dataset_spec_path())
     result = run_split(settings, load_database_settings(settings.root), spec)
@@ -124,8 +124,8 @@ def cmd_app(args, settings) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m p2plus", description="P2+ Credit Risk Intelligence")
-    parser.add_argument("--version", action="version", version=f"p2plus {__version__}")
+    parser = argparse.ArgumentParser(prog="python -m cri", description="Credit Risk Intelligence")
+    parser.add_argument("--version", action="version", version=f"cri {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("init-db", help="apply database migrations").set_defaults(func=cmd_init_db)
@@ -157,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
         settings = load_settings()
         configure_logging(settings.logs_dir, settings.log_level)
         return args.func(args, settings)
-    except P2PlusError as exc:
+    except CRIError as exc:
         print(f"\nERROR: {exc}", file=sys.stderr)
         log.error("Command failed", extra={"ctx": {"command": args.command, "error": str(exc)}})
         return 1

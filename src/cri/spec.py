@@ -13,7 +13,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from p2plus.errors import ConfigError
+from cri.errors import ConfigError
 
 COLUMN_TYPES = {"integer", "numeric", "code"}
 ROLES = {"id", "target", "profile", "sensitive", "monthly"}

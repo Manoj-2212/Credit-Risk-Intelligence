@@ -18,9 +18,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from p2plus.errors import SourceFileError
-from p2plus.logging_setup import get_logger
-from p2plus.spec import DatasetSpec
+from cri.errors import SourceFileError
+from cri.logging_setup import get_logger
+from cri.spec import DatasetSpec
 
 log = get_logger("source")
 SUPPORTED_SUFFIXES = {".xls", ".csv"}
@@ -116,7 +116,7 @@ def fetch_source(spec: DatasetSpec, data_dir: Path, *, force: bool = False) -> P
 
     log.info("Downloading dataset archive", extra={"ctx": {"url": url}})
     try:
-        request = urllib.request.Request(url, headers={"User-Agent": "p2plus-data-fetch"})
+        request = urllib.request.Request(url, headers={"User-Agent": "cri-data-fetch"})
         with urllib.request.urlopen(request, timeout=60) as response:
             payload = response.read()
     except Exception as exc:

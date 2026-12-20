@@ -3,9 +3,9 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "p2plus"
+name = "cri"
 version = "0.1.0"
-description = "P2+ Credit Risk Intelligence and Predictive Analytics platform"
+description = "Credit Risk Intelligence & Predictive Analytics Platform"
 readme = "README.md"
 requires-python = ">=3.12"
 

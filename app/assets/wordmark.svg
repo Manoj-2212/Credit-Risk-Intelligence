@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="240" height="32" viewBox="0 0 240 32">
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="32" viewBox="0 0 270 32">
   <rect x="0" y="4" width="24" height="24" rx="5" fill="#1b64be"/>
   <path d="M7 21 L11 15 L14 18 L18 11" stroke="#ffffff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="32" y="22" font-family="Source Sans Pro, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#1a1f26">P2+ Credit Risk</text>
+  <text x="32" y="22" font-family="Source Sans Pro, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#1a1f26">Credit Risk Intelligence</text>
 </svg>

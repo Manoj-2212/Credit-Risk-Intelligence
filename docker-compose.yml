@@ -1,10 +1,10 @@
-# PostgreSQL 18 for P2+. Credentials come from .env (copy .env.example first).
+# PostgreSQL 18 for Credit Risk Intelligence. Credentials come from .env (copy .env.example first).
 # Start: docker compose up -d     Stop: docker compose down
-# Data survives restarts in the named volume "p2plus_pgdata".
+# Data survives restarts in the named volume "cri_pgdata".
 services:
   db:
     image: postgres:18
-    container_name: p2plus-db
+    container_name: cri-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
@@ -17,7 +17,7 @@ services:
     volumes:
       # The PostgreSQL 18 image stores data under /var/lib/postgresql/18/docker,
       # so the volume is mounted on the parent directory.
-      - p2plus_pgdata:/var/lib/postgresql
+      - cri_pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -25,4 +25,4 @@ services:
       retries: 20
 
 volumes:
-  p2plus_pgdata:
+  cri_pgdata:

@@ -6,11 +6,11 @@ import pandas as pd
 import streamlit as st
 from streamlit.errors import StreamlitAPIException
 
-from p2plus.ui import components as ui
-from p2plus.ui.data import Context, context_or_stop
-from p2plus.ui.registry import MODULES, STAGES
-from p2plus.ui.theme import apply_base_style
-from p2plus.ui.views.common import data_notice
+from cri.ui import components as ui
+from cri.ui.data import Context, context_or_stop
+from cri.ui.registry import MODULES, STAGES
+from cri.ui.theme import apply_base_style
+from cri.ui.views.common import data_notice
 
 
 def render() -> None:
