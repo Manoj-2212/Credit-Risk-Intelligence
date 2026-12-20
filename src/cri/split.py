@@ -20,12 +20,12 @@ from psycopg import sql
 import sklearn
 from sklearn.model_selection import StratifiedKFold, train_test_split
 
-from p2plus import artefacts
-from p2plus.db import connect
-from p2plus.errors import ArtefactMissingError, DataValidationError
-from p2plus.logging_setup import get_logger
-from p2plus.settings import DatabaseSettings, Settings, SplitSettings
-from p2plus.spec import DatasetSpec
+from cri import artefacts
+from cri.db import connect
+from cri.errors import ArtefactMissingError, DataValidationError
+from cri.logging_setup import get_logger
+from cri.settings import DatabaseSettings, Settings, SplitSettings
+from cri.spec import DatasetSpec
 
 log = get_logger("split")
 PARTITIONS = ("train", "calibration", "threshold", "test")
@@ -113,7 +113,7 @@ def run_split(settings: Settings, db: DatabaseSettings, spec: DatasetSpec, *, db
     manifest = artefacts.read_manifest(base).get("stages", {})
     ingest = manifest.get("ingest")
     if not ingest or ingest.get("status") != "succeeded":
-        raise ArtefactMissingError("No successful ingestion for this dataset. Run: python -m p2plus ingest")
+        raise ArtefactMissingError("No successful ingestion for this dataset. Run: python -m cri ingest")
 
     with connect(db, dbname) as conn:
         latest = conn.execute(
@@ -121,7 +121,7 @@ def run_split(settings: Settings, db: DatabaseSettings, spec: DatasetSpec, *, db
             "ORDER BY started_at DESC LIMIT 1", (spec.key,)).fetchone()
         if latest is None or latest[0] != ingest["run_id"]:
             raise DataValidationError("The database and the artefacts refer to different ingestion runs. "
-                                      "Re-run: python -m p2plus ingest")
+                                      "Re-run: python -m cri ingest")
         rows = conn.execute(sql.SQL("SELECT {}, {} FROM {}").format(
             sql.Identifier(spec.id_column), sql.Identifier(spec.target_column),
             sql.Identifier("raw", spec.raw_table))).fetchall()

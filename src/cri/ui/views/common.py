@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import streamlit as st
 
-from p2plus.ui import components as ui
-from p2plus.ui.data import Context, context_or_stop
-from p2plus.ui.registry import STAGES, Module, module
-from p2plus.ui.theme import apply_base_style
+from cri.ui import components as ui
+from cri.ui.data import Context, context_or_stop
+from cri.ui.registry import STAGES, Module, module
+from cri.ui.theme import apply_base_style
 
 
 def start_page(slug: str) -> tuple[Context, Module]:

@@ -6,11 +6,11 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from p2plus.ingest import DQ_FILES
-from p2plus.ui import components as ui
-from p2plus.ui import theme
-from p2plus.ui.data import Context, read_artefact
-from p2plus.ui.views.common import start_page
+from cri.ingest import DQ_FILES
+from cri.ui import components as ui
+from cri.ui import theme
+from cri.ui.data import Context, read_artefact
+from cri.ui.views.common import start_page
 
 SEVERITY_ORDER = ["error", "warning", "info", "pass"]
 SEVERITY_LABEL = {k: theme.STATUS[k]["label"] for k in SEVERITY_ORDER}

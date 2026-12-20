@@ -13,14 +13,14 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from p2plus.errors import ConfigError
+from cri.errors import ConfigError
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def project_root() -> Path:
-    """Root of the project. P2PLUS_ROOT overrides it (used by tests)."""
-    override = os.environ.get("P2PLUS_ROOT")
+    """Root of the project. CRI_ROOT overrides it (used by tests)."""
+    override = os.environ.get("CRI_ROOT")
     return Path(override).resolve() if override else PROJECT_ROOT
 
 
@@ -66,7 +66,7 @@ class DatabaseSettings:
             "dbname": dbname or self.name,
             "user": self.user,
             "password": self.password,
-            "application_name": "p2plus",
+            "application_name": "cri",
             "connect_timeout": "5",
         }
         return " ".join(f"{k}={quote(v)}" for k, v in parts.items())
@@ -142,13 +142,13 @@ def load_settings(root: Path | None = None) -> Settings:
         )
         settings = Settings(
             root=root,
-            active_dataset=os.environ.get("P2PLUS_DATASET") or cfg["project"]["active_dataset"],
-            datasets_dir=path_setting("datasets_dir", "P2PLUS_DATASETS_DIR"),
-            data_dir=path_setting("data_dir", "P2PLUS_DATA_DIR"),
-            artefacts_dir=path_setting("artefacts_dir", "P2PLUS_ARTEFACTS_DIR"),
-            logs_dir=path_setting("logs_dir", "P2PLUS_LOGS_DIR"),
-            migrations_dir=path_setting("migrations_dir", "P2PLUS_MIGRATIONS_DIR"),
-            log_level=os.environ.get("P2PLUS_LOG_LEVEL") or cfg["logging"]["level"],
+            active_dataset=os.environ.get("CRI_DATASET") or cfg["project"]["active_dataset"],
+            datasets_dir=path_setting("datasets_dir", "CRI_DATASETS_DIR"),
+            data_dir=path_setting("data_dir", "CRI_DATA_DIR"),
+            artefacts_dir=path_setting("artefacts_dir", "CRI_ARTEFACTS_DIR"),
+            logs_dir=path_setting("logs_dir", "CRI_LOGS_DIR"),
+            migrations_dir=path_setting("migrations_dir", "CRI_MIGRATIONS_DIR"),
+            log_level=os.environ.get("CRI_LOG_LEVEL") or cfg["logging"]["level"],
             split=split_settings,
         )
     except (KeyError, ValueError, TypeError) as exc:

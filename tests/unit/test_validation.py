@@ -1,8 +1,8 @@
 import pandas as pd
 import pytest
 
-from p2plus.synthetic import generate_frame
-from p2plus.validation import coerce_types, has_errors, validate
+from cri.synthetic import generate_frame
+from cri.validation import coerce_types, has_errors, validate
 
 
 def _raw(spec, n=600, seed=1):

@@ -7,8 +7,8 @@ from html import escape
 
 import streamlit as st
 
-from p2plus.ui import theme
-from p2plus.ui.registry import STAGES, Module
+from cri.ui import theme
+from cri.ui.registry import STAGES, Module
 
 
 def badge(severity: str, text: str | None = None) -> str:
@@ -19,7 +19,7 @@ def badge(severity: str, text: str | None = None) -> str:
 
 
 def page_header(module: Module | None, title: str, question: str, meta: dict[str, str] | None = None) -> None:
-    eyebrow = f"Module {module.number} · {module.section}" if module else "P2+ Credit Risk Intelligence"
+    eyebrow = f"Module {module.number} · {module.section}" if module else "Credit Risk Intelligence"
     meta_html = ""
     if meta:
         items = "".join(f"<span>{escape(k)} <b>{escape(str(v))}</b></span>" for k, v in meta.items())
@@ -64,7 +64,7 @@ def empty_state(what: str, stage_keys: tuple[str, ...] | list[str], *, note: str
 def error_state(what: str, exc: Exception) -> None:
     st.error(
         f"**{what} could not be displayed.** {exc}\n\n"
-        "The full error is in `logs/p2plus.log`. Re-running the stage that produces this output usually fixes a "
+        "The full error is in `logs/cri.log`. Re-running the stage that produces this output usually fixes a "
         "damaged file.",
         icon=":material/error:",
     )

@@ -1,7 +1,7 @@
 """Structured logging.
 
 Console: short human-readable lines. File: one JSON object per line
-(logs/p2plus.log), so a run can be searched and audited later. Extra context such as
+(logs/cri.log), so a run can be searched and audited later. Extra context such as
 run_id is passed with `logger.info("...", extra={"ctx": {...}})`.
 """
 
@@ -46,7 +46,7 @@ def configure_logging(logs_dir: Path, level: str = "INFO") -> None:
     if _CONFIGURED:
         return
     logs_dir.mkdir(parents=True, exist_ok=True)
-    root = logging.getLogger("p2plus")
+    root = logging.getLogger("cri")
     root.setLevel(level.upper())
     root.propagate = False
 
@@ -55,7 +55,7 @@ def configure_logging(logs_dir: Path, level: str = "INFO") -> None:
     root.addHandler(console)
 
     file_handler = logging.handlers.RotatingFileHandler(
-        logs_dir / "p2plus.log", maxBytes=5_000_000, backupCount=3, encoding="utf-8"
+        logs_dir / "cri.log", maxBytes=5_000_000, backupCount=3, encoding="utf-8"
     )
     file_handler.setFormatter(JsonFormatter())
     root.addHandler(file_handler)
@@ -63,4 +63,4 @@ def configure_logging(logs_dir: Path, level: str = "INFO") -> None:
 
 
 def get_logger(name: str) -> logging.Logger:
-    return logging.getLogger(f"p2plus.{name}")
+    return logging.getLogger(f"cri.{name}")

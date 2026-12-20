@@ -22,15 +22,15 @@ import pandas as pd
 import psycopg
 from psycopg import sql
 
-from p2plus import __version__, artefacts
-from p2plus.db import apply_migrations, connect
-from p2plus.errors import DataValidationError, SourceFileError
-from p2plus.logging_setup import get_logger
-from p2plus.profiling import code_values, column_profile
-from p2plus.settings import DatabaseSettings, Settings
-from p2plus.source import read_source
-from p2plus.spec import DatasetSpec
-from p2plus.validation import (
+from cri import __version__, artefacts
+from cri.db import apply_migrations, connect
+from cri.errors import DataValidationError, SourceFileError
+from cri.logging_setup import get_logger
+from cri.profiling import code_values, column_profile
+from cri.settings import DatabaseSettings, Settings
+from cri.source import read_source
+from cri.spec import DatasetSpec
+from cri.validation import (
     Finding,
     coerce_types,
     extra_column_findings,

@@ -8,10 +8,10 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from p2plus import artefacts
-from p2plus.errors import P2PlusError
-from p2plus.settings import Settings, load_settings
-from p2plus.spec import DatasetSpec, load_spec
+from cri import artefacts
+from cri.errors import CRIError
+from cri.settings import Settings, load_settings
+from cri.spec import DatasetSpec, load_spec
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,7 @@ class Context:
 
 
 def load_context() -> Context:
-    """Settings, specification and manifest. Raises P2PlusError with a readable message."""
+    """Settings, specification and manifest. Raises CRIError with a readable message."""
     settings = load_settings()
     spec = load_spec(settings.dataset_spec_path())
     base = settings.dataset_artefacts(spec.key)
@@ -58,7 +58,7 @@ def read_artefact(ctx: Context, relative: str) -> pd.DataFrame | None:
 def context_or_stop() -> Context:
     try:
         return load_context()
-    except P2PlusError as exc:
+    except CRIError as exc:
         st.error(f"**The application is not configured correctly.** {exc}", icon=":material/settings_alert:")
         st.stop()
         raise  # unreachable; keeps type checkers satisfied

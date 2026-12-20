@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import streamlit as st
 
-from p2plus.ui import components as ui
-from p2plus.ui.data import read_artefact
-from p2plus.ui.views.common import start_page
+from cri.ui import components as ui
+from cri.ui.data import read_artefact
+from cri.ui.views.common import start_page
 
 PARTITION_LABELS = {"train": "Train", "calibration": "Calibration", "threshold": "Threshold-validation",
                     "test": "Test"}

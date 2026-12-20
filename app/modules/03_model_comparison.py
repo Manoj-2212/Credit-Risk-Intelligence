@@ -1,3 +1,3 @@
-from p2plus.ui.views.planned import render
+from cri.ui.views.planned import render
 
 render("model_comparison")

@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from p2plus.spec import DatasetSpec
+from cri.spec import DatasetSpec
 
 
 def _status_code(delinquency: np.ndarray, state: np.ndarray) -> np.ndarray:

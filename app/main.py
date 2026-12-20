@@ -1,16 +1,16 @@
-"""Streamlit entry point: python -m p2plus app   (or: streamlit run app/main.py)"""
+"""Streamlit entry point: python -m cri app   (or: streamlit run app/main.py)"""
 
 from pathlib import Path
 
 import streamlit as st
 
-from p2plus import __version__
-from p2plus.ui import components as ui
-from p2plus.ui.data import context_or_stop
-from p2plus.ui.registry import MODULES, SECTIONS
-from p2plus.ui.theme import apply_base_style
+from cri import __version__
+from cri.ui import components as ui
+from cri.ui.data import context_or_stop
+from cri.ui.registry import MODULES, SECTIONS
+from cri.ui.theme import apply_base_style
 
-st.set_page_config(page_title="P2+ Credit Risk Intelligence", page_icon=":material/account_balance:",
+st.set_page_config(page_title="Credit Risk Intelligence", page_icon=":material/account_balance:",
                    layout="wide", initial_sidebar_state="expanded")
 apply_base_style()
 st.logo(str(Path(__file__).parent / "assets" / "wordmark.svg"), size="large")

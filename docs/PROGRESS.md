@@ -1,4 +1,4 @@
-# P2+ Credit Risk Intelligence — Development Progress
+# Credit Risk Intelligence — Development Progress
 
 The single source of continuity between sessions. Update it at the end of every working session.
 
@@ -6,8 +6,9 @@ The single source of continuity between sessions. Update it at the end of every 
 
 | Item | State |
 |---|---|
-| Phase | **Phase 1 complete (pending Manoj's run on Windows 11).** Next: Phase 2, features, EDA and leakage |
-| Repository | github.com/Manoj-2212/p2plus-credit-risk (private) |
+| Phase | **Phase 1 complete and pushed.** Next: Phase 2 (features, EDA and leakage), after Manoj runs Phase 1 on Windows 11 and approves the Phase 2 plan |
+| Product name | Credit Risk Intelligence (full title: Credit Risk Intelligence & Predictive Analytics Platform). Python package and command: `cri` |
+| Repository | github.com/Manoj-2212/Credit-Risk-Intelligence (private), branch `main` |
 | Data | Official UCI file downloaded and verified; SHA-256 `30c6be3a…00933` recorded in the dataset specification |
 | Results | None. No model has been trained; no metric may be quoted |
 
@@ -33,7 +34,7 @@ Verified on the real file (2026-12-20, PostgreSQL 18.7):
 
 Tests: 62 passing (39 unit, 8 PostgreSQL 18 integration, 15 dashboard). Dashboard reviewed in a browser at 1440 px.
 
-Open items carried to Phase 2: month-to-month comparability of repayment codes (code 1 almost only in September); treatment of undocumented codes in models (D4); payment-to-bill alignment assumption; Manoj to confirm D14 and run Phase 1 on Windows once Docker/WSL 2 is set up (the split hash must match). Manoj's PC: Windows 11, Git 2.53, Python 3.13.3.
+Open items carried to Phase 2: month-to-month comparability of repayment codes (code 1 almost only in September); treatment of undocumented codes in models (D4); payment-to-bill alignment assumption; Manoj to confirm D14 and run Phase 1 on Windows (the split hash must match). Manoj's PC (ready): Windows 11, Git 2.53, Python 3.13.3, Docker 29.10.2, Docker Compose 5.8.1.
 
 ## Fixed decisions (carried forward, do not reopen without a technical reason)
 
@@ -81,7 +82,7 @@ Everything not listed above is unchanged from v3.
 **Objective.** A clean, tested foundation that loads the UCI data into PostgreSQL 18, validates it against a declarative dataset specification, records every data-quality decision, creates the hashed split, and serves a styled eight-page Streamlit application whose Data Quality page is fully working and whose other pages show honest not-yet-available states.
 
 **Planned work.**
-1. Repository skeleton: `src/p2plus/` package, `pyproject.toml`, pinned `requirements.lock`, `.env.example`, `.gitignore`, README, `docs/PROGRESS.md`, `docs/DECISIONS.md`.
+1. Repository skeleton: `src/cri/` package, `pyproject.toml`, pinned `requirements.lock`, `.env.example`, `.gitignore`, README, `docs/PROGRESS.md`, `docs/DECISIONS.md`.
 2. Configuration: settings from environment variables (database credentials never in code); application config in TOML (read with Python's built-in `tomllib`, no new package).
 3. Dataset specification `datasets/uci_credit_card.toml`: raw-to-canonical column mapping (e.g. `PAY_0` → `status_m1`), types, roles (id, target, profile, monthly, sensitive), allowed values, documented and undocumented codes, month order.
 4. Docker Compose with `postgres:18`, health check and named volume.
@@ -92,7 +93,7 @@ Everything not listed above is unchanged from v3.
 9. Split: 60/10/10/20 stratified, seed 42, 5 folds in Train, stored in `meta.split_assignment`, exported CSV and SHA-256.
 10. Structured logging (JSON lines to file, readable console output) and a small exception hierarchy.
 11. Streamlit: design tokens (restrained palette, typography, spacing), shared components (page header, KPI tile, data table, status badge, empty/loading/error states), navigation for all eight pages, Data Quality page complete.
-12. Command-line entry point: `python -m p2plus <stage>` (init-db, ingest, validate, split, app).
+12. Command-line entry point: `python -m cri <stage>` (init-db, ingest, validate, split, app).
 
 **Testing.** Unit tests (config, specification parsing, each validation rule, special codes, split proportions and hash stability, synthetic generator), integration tests against a real PostgreSQL 18 container (migrations, ingestion, reconciliation), and Streamlit `AppTest` smoke tests (every page loads; every empty state shows its message and no numbers). I run the suite here against PostgreSQL 18 before handing over; Manoj then runs it on Windows 11.
 
@@ -101,4 +102,5 @@ Everything not listed above is unchanged from v3.
 ## Session log
 
 - 2026-12-20: Reviewed Blueprint v3 and Review Pack; recorded the UCI-driven changes and the Phase 1 plan.
-- 2026-12-20: Built and tested Phase 1; verified the real UCI file; created the repository.
+- 2026-12-20: Built and tested Phase 1; verified the real UCI file.
+- 2026-12-20: Renamed the product to Credit Risk Intelligence (package `cri`, decision D17), re-ran the real-data pipeline (identical split hash) and all 62 tests, pushed to Manoj-2212/Credit-Risk-Intelligence.

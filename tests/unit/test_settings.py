@@ -2,8 +2,8 @@ import os
 
 import pytest
 
-from p2plus.errors import ConfigError
-from p2plus.settings import DatabaseSettings, load_database_settings, load_dotenv, load_settings
+from cri.errors import ConfigError
+from cri.settings import DatabaseSettings, load_database_settings, load_dotenv, load_settings
 
 
 def test_dotenv_parsing_does_not_override_real_environment(tmp_path, monkeypatch):
@@ -35,7 +35,7 @@ def test_missing_password_is_a_clear_error(tmp_path, monkeypatch):
 
 
 def test_conninfo_quotes_awkward_passwords():
-    db = DatabaseSettings("localhost", 5433, "p2plus", "u", "pa ss'word\\x")
+    db = DatabaseSettings("localhost", 5433, "cri", "u", "pa ss'word\\x")
     info = db.conninfo()
     assert "password='pa ss\\'word\\\\x'" in info
     assert "pa ss" not in repr(db)          # password hidden from repr

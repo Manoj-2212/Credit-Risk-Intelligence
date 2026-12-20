@@ -2,8 +2,8 @@ import shutil
 
 import pytest
 
-from p2plus.db import apply_migrations, connect, server_version
-from p2plus.errors import DatabaseError
+from cri.db import apply_migrations, connect, server_version
+from cri.errors import DatabaseError
 
 
 def test_server_is_postgresql_18(db_settings, test_db):

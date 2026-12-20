@@ -2,9 +2,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from p2plus.errors import DataValidationError
-from p2plus.settings import SplitSettings
-from p2plus.split import assignment_csv, assignment_hash, make_split, summarise
+from cri.errors import DataValidationError
+from cri.settings import SplitSettings
+from cri.split import assignment_csv, assignment_hash, make_split, summarise
 
 CFG = SplitSettings(seed=42, test_share=0.2, calibration_share=0.1, threshold_share=0.1, cv_folds=5)
 

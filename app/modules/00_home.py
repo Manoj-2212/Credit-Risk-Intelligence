@@ -1,3 +1,3 @@
-from p2plus.ui.views.home import render
+from cri.ui.views.home import render
 
 render()

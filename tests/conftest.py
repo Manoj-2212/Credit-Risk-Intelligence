@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from p2plus.settings import load_database_settings, load_settings
-from p2plus.spec import load_spec
+from cri.settings import load_database_settings, load_settings
+from cri.spec import load_spec
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -50,7 +50,7 @@ def test_db(db_settings):
     import psycopg
     from psycopg import sql
 
-    name = f"p2plus_test_{uuid.uuid4().hex[:10]}"
+    name = f"cri_test_{uuid.uuid4().hex[:10]}"
     with psycopg.connect(db_settings.conninfo("postgres"), autocommit=True) as conn:
         conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
     try:

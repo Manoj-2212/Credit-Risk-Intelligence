@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from p2plus.errors import ConfigError
-from p2plus.spec import load_spec
+from cri.errors import ConfigError
+from cri.spec import load_spec
 
 
 def test_uci_spec_structure(spec):

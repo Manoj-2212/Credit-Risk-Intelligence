@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 import pandas as pd
 
-from p2plus.spec import ColumnSpec, DatasetSpec
+from cri.spec import ColumnSpec, DatasetSpec
 
 SEVERITIES = ("pass", "info", "warning", "error")
 _MAX_EXAMPLES = 5

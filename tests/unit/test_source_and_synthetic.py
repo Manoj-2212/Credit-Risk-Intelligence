@@ -2,11 +2,11 @@ import csv
 
 import pytest
 
-from p2plus.errors import SourceFileError
-from p2plus.profiling import code_values, column_profile
-from p2plus.source import read_source
-from p2plus.synthetic import generate_frame, write_source_csv
-from p2plus.validation import coerce_types
+from cri.errors import SourceFileError
+from cri.profiling import code_values, column_profile
+from cri.source import read_source
+from cri.synthetic import generate_frame, write_source_csv
+from cri.validation import coerce_types
 
 
 def test_generator_is_deterministic(spec):

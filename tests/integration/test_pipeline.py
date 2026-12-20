@@ -5,12 +5,12 @@ import hashlib
 import pandas as pd
 import pytest
 
-from p2plus import artefacts
-from p2plus.db import connect
-from p2plus.errors import DataValidationError, SourceFileError
-from p2plus.ingest import DQ_FILES, run_ingest
-from p2plus.split import run_split
-from p2plus.synthetic import write_source_csv
+from cri import artefacts
+from cri.db import connect
+from cri.errors import DataValidationError, SourceFileError
+from cri.ingest import DQ_FILES, run_ingest
+from cri.split import run_split
+from cri.synthetic import write_source_csv
 
 N = 2_000
 
