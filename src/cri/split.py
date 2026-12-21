@@ -122,9 +122,10 @@ def run_split(settings: Settings, db: DatabaseSettings, spec: DatasetSpec, *, db
         if latest is None or latest[0] != ingest["run_id"]:
             raise DataValidationError("The database and the artefacts refer to different ingestion runs. "
                                       "Re-run: python -m cri ingest")
-        rows = conn.execute(sql.SQL("SELECT {}, {} FROM {}").format(
+        # Rows whose outcome is not known yet (uploaded data) are not split: they have no label.
+        rows = conn.execute(sql.SQL("SELECT {}, {} FROM {} WHERE {} IS NOT NULL").format(
             sql.Identifier(spec.id_column), sql.Identifier(spec.target_column),
-            sql.Identifier("raw", spec.raw_table))).fetchall()
+            sql.Identifier("raw", spec.raw_table), sql.Identifier(spec.target_column))).fetchall()
         frame = pd.DataFrame(rows, columns=["entity_id", "target"])
         target = (frame.set_index("entity_id")["target"] == spec.positive_label).astype(int)
         assignment = make_split(frame["entity_id"].to_numpy(), target.to_numpy(), settings.split)
@@ -154,9 +155,7 @@ def run_split(settings: Settings, db: DatabaseSettings, spec: DatasetSpec, *, db
     (base / "split" / "split_assignment.csv").write_bytes(assignment_csv(assignment))
     artefacts.write_frame(base, "split/partition_summary.parquet", summary)
     artefacts.write_frame(base, "split/fold_summary.parquet", folds)
-    from cri.features import EDA_FILES
-
-    artefacts.remove_stage_outputs(base, "eda", EDA_FILES)   # Train-only analysis used the old split
+    artefacts.invalidate_after(base, "split")   # everything downstream used the old split
     artefacts.update_manifest(base, "split", {
         "split_id": split_id, "sha256": digest, "ingest_run_id": ingest["run_id"], "seed": settings.split.seed,
         "shares": shares, "cv_folds": settings.split.cv_folds, "rows": len(assignment),

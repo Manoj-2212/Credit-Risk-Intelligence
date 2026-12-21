@@ -81,3 +81,37 @@ def remove_stage_outputs(base: Path, stage: str, relatives: list[str]) -> None:
     if stage in manifest.get("stages", {}):
         del manifest["stages"][stage]
         _atomic_write_bytes(base / MANIFEST, json.dumps(manifest, indent=2, default=str).encode("utf-8"))
+
+
+# Pipeline stages. A stage's outputs live in the folders listed; rerunning a stage makes
+# the stages that depend on it stale, so their outputs and manifest entries are removed.
+STAGE_ORDER = ("ingest", "split", "features", "eda", "analysis", "models", "evaluation", "explain", "monitoring")
+_MODEL_CHAIN = ["models", "evaluation", "explain", "monitoring"]
+DEPENDENTS = {
+    "ingest": list(STAGE_ORDER[1:]),
+    "split": ["eda", "analysis", *_MODEL_CHAIN],
+    "features": ["eda", "analysis", *_MODEL_CHAIN],
+    "eda": [],
+    "analysis": [],
+    "models": ["evaluation", "explain", "monitoring"],
+    "evaluation": ["monitoring"],
+    "explain": [],
+    "monitoring": [],
+}
+STAGE_DIRS = {"split": ["split"], "features": ["features"], "eda": ["eda"], "analysis": ["analysis"],
+              "models": ["models"], "evaluation": ["evaluation"], "explain": ["explain"],
+              "monitoring": ["monitoring"]}
+
+
+def invalidate_after(base: Path, stage: str) -> None:
+    import shutil
+
+    later = DEPENDENTS[stage]
+    manifest = read_manifest(base)
+    stages = manifest.get("stages", {})
+    for name in later:
+        for folder in STAGE_DIRS.get(name, []):
+            shutil.rmtree(base / folder, ignore_errors=True)
+        stages.pop(name, None)
+    if base.exists():
+        _atomic_write_bytes(base / MANIFEST, json.dumps(manifest, indent=2, default=str).encode("utf-8"))

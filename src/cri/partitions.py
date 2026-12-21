@@ -17,7 +17,7 @@ from psycopg import sql
 from cri.errors import CRIError
 from cri.features import object_names
 from cri.split import PARTITIONS
-from cri.spec import DatasetSpec
+from cri.spec import DatasetSpec  # noqa: F401  (Dataset objects work too)
 
 
 class PartitionAccessError(CRIError):
@@ -31,6 +31,29 @@ def _log(conn: psycopg.Connection, spec: DatasetSpec, split_id: str | None, purp
             "INSERT INTO meta.partition_access_log (dataset_key, split_id, purpose, partitions, granted, "
             "rows_returned) VALUES (%s, %s, %s, %s, %s, %s)",
             (spec.key, split_id, purpose, partitions, granted, rows))
+
+
+def feature_view(ds) -> str:
+    """Qualified feature view of a Dataset, or of a DatasetSpec (Phase 2 callers)."""
+    view = getattr(ds, "feature_view", None)
+    return view if isinstance(view, str) else object_names(ds)["features"]
+
+
+def load_unlabelled(conn: psycopg.Connection, ds, split_id: str | None = None) -> pd.DataFrame:
+    """Features of every account with its partition, and no label. Label-free uses only:
+    scoring, explanations and comparisons of input distributions."""
+    if split_id:
+        query = sql.SQL("SELECT f.*, s.partition FROM {features} f LEFT JOIN meta.split_assignment s "
+                        "ON s.entity_id = f.entity_id AND s.split_id = %s ORDER BY f.entity_id"
+                        ).format(features=sql.SQL(feature_view(ds)))
+        cur = conn.execute(query, (split_id,))
+    else:
+        cur = conn.execute(sql.SQL("SELECT f.* FROM {features} f ORDER BY f.entity_id").format(
+            features=sql.SQL(feature_view(ds))))
+    frame = pd.DataFrame(cur.fetchall(), columns=[d.name for d in cur.description])
+    if "target" in frame.columns:  # defensive: a feature view must never carry the label
+        raise PartitionAccessError("The feature view exposes the target column")
+    return frame
 
 
 def load_labelled(conn: psycopg.Connection, spec: DatasetSpec, split_id: str, partitions: list[str],
@@ -51,7 +74,7 @@ def load_labelled(conn: psycopg.Connection, spec: DatasetSpec, split_id: str, pa
         "JOIN meta.split_assignment s ON s.entity_id = f.entity_id AND s.split_id = %s "
         "JOIN {raw} r ON r.{id} = f.entity_id "
         "WHERE s.partition = ANY(%s) ORDER BY f.entity_id"
-    ).format(target=sql.Identifier(spec.target_column), features=sql.SQL(object_names(spec)["features"]),
+    ).format(target=sql.Identifier(spec.target_column), features=sql.SQL(feature_view(spec)),
              raw=sql.Identifier("raw", spec.raw_table), id=sql.Identifier(spec.id_column))
     cur = conn.execute(query, (split_id, partitions))
     frame = pd.DataFrame(cur.fetchall(), columns=[d.name for d in cur.description])

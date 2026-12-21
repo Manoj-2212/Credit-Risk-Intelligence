@@ -1,0 +1,130 @@
+"""Pure functions behind uploads, analysis, models and monitoring (no database)."""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from cri.binning import MISSING, bin_table, fit_binner
+from cri.modeling import Calibrator, choose_calibrator, expected_cost, risk_band, threshold_curve
+from cri.monitoring import psi, psi_status
+from cri.onboarding import (MappingChoice, UploadError, profile_columns, read_upload, suggest_mapping,
+                            suggest_outcome_values, validate_mapping)
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from kaggle_like import credit_risk_frame, lending_frame  # noqa: E402
+
+
+def _choice(df, **over):
+    sug = suggest_mapping(df, profile_columns(df))
+    return MappingChoice(name="t", key="u_t", roles={**sug["roles"], **over.pop("roles", {})},
+                         outcome=over.pop("outcome", sug["outcome"]), positive=over.pop("positive", sug["positive"]),
+                         negative=over.pop("negative", sug["negative"]), business=sug["business"]), sug
+
+
+# --------------------------------------------------------------------------------
+# reading and mapping uploads
+
+def test_reads_semicolon_csv_and_excel(tmp_path):
+    df = credit_risk_frame(300)
+    semi, info = read_upload(df.to_csv(index=False, sep=";").encode("cp1252"), "loans.csv")
+    assert info.delimiter == ";" and semi.shape == df.shape
+    path = tmp_path / "loans.xlsx"
+    df.to_excel(path, index=False, sheet_name="Loans")
+    xl, xinfo = read_upload(path.read_bytes(), "loans.xlsx")
+    assert xinfo.kind == "excel" and xinfo.sheet == "Loans" and xl.shape == df.shape
+
+
+@pytest.mark.parametrize("data,name", [(b"", "a.csv"), (b"x", "a.pdf"), (b"only\n1\n2\n", "a.csv")])
+def test_unreadable_uploads_are_refused(data, name):
+    with pytest.raises(UploadError):
+        read_upload(data, name)
+
+
+def test_suggestions_find_outcome_id_sensitive_and_after_the_fact_columns():
+    df = lending_frame(500)
+    sug = suggest_mapping(df, profile_columns(df))
+    assert sug["roles"]["loan_status"] == "outcome"
+    assert sug["roles"]["id"] == "identifier"
+    assert sug["roles"]["total_rec_prncp"] == "exclude", "recorded after the outcome"
+    assert sug["business"]["date"] == "issue_d"
+    assert "Current" not in sug["positive"] + sug["negative"], "running loans have no outcome yet"
+
+
+def test_outcome_values_are_normalised():
+    pos, neg = suggest_outcome_values(pd.Series([1.0, 0.0, 1, 0, None]))
+    assert pos == ["1"] and neg == ["0"]
+    pos, neg = suggest_outcome_values(pd.Series(["Charged Off", "Fully Paid", "Current"]))
+    assert pos == ["Charged Off"] and neg == ["Fully Paid"]
+
+
+def test_validation_blocks_missing_classes_and_tiny_files():
+    df = credit_risk_frame(400)
+    choice, _ = _choice(df, positive=[], negative=["0", "1"])
+    assert any(f.severity == "error" for f in validate_mapping(df, choice))
+    small = df.head(100)
+    choice, _ = _choice(small)
+    assert any(f.severity == "error" and "row" in f.title.lower() for f in validate_mapping(small, choice))
+
+
+def test_valid_mapping_has_no_errors():
+    df = credit_risk_frame(2500)
+    choice, _ = _choice(df)
+    assert not [f for f in validate_mapping(df, choice) if f.severity == "error"]
+
+
+def test_profile_flags_far_out_values():
+    df = pd.DataFrame({"x": [1.0] * 50 + [2.0] * 50 + [1e6], "y": ["a"] * 101})
+    prof = profile_columns(df).set_index("column")
+    assert prof.loc["x", "unusual"] == 1 and prof.loc["y", "detected"] == "category"
+
+
+# --------------------------------------------------------------------------------
+# binning, models, monitoring
+
+def test_binning_keeps_missing_as_its_own_group_and_woe_is_smoothed():
+    x = pd.Series([1, 2, 3, 4, None] * 40, dtype=float)
+    y = pd.Series([0, 0, 1, 1, 0] * 40)
+    b = fit_binner("x", "numeric", x, max_bins=4)
+    labels = pd.Series(b.transform(x))
+    assert MISSING in set(labels.astype(str))
+    tab = bin_table(labels, y)
+    assert np.isfinite(tab["woe"]).all(), "+0.5 smoothing keeps WoE finite for pure bins"
+    assert tab["accounts"].sum() == len(x)
+
+
+def test_risk_bands_and_cost():
+    assert list(risk_band([0.05, 0.1, 0.2, 0.39, 0.4, 1.0])) == ["Low", "Moderate", "High", "High", "Very high",
+                                                                 "Very high"]
+    p = np.array([0.9, 0.1, 0.6, 0.05])
+    y = np.array([1, 1, 0, 0])
+    c = expected_cost(p, y, 0.5, loss=5, margin=1)
+    assert c["missed_defaults"] == 1 and c["good_flagged"] == 1
+    assert c["cost_per_1000"] == pytest.approx(1000 * (5 + 1) / 4)
+
+
+def test_threshold_curve_includes_the_frozen_limit():
+    rng = np.random.default_rng(0)
+    p = rng.uniform(size=500)
+    y = (rng.uniform(size=500) < p).astype(int)
+    curve = threshold_curve(p, y, 5, 1, extra=(1 / 6,))
+    assert (curve["limit"] == 1 / 6).sum() == 1 and len(curve) == 100
+
+
+def test_calibrator_prefers_identity_when_already_calibrated():
+    rng = np.random.default_rng(1)
+    p = rng.uniform(0.02, 0.9, 4000)
+    y = (rng.uniform(size=4000) < p).astype(int)
+    cal, table = choose_calibrator(p, y)
+    assert cal.method == "identity" and set(table["method"]) == {"identity", "platt", "isotonic"}
+    assert np.allclose(Calibrator("identity").apply(p), p)
+
+
+def test_psi_is_zero_for_identical_and_large_for_shifted():
+    a = pd.Series(list("aabbccdd") * 50)
+    assert psi(a, a) == pytest.approx(0, abs=1e-9)
+    shifted = pd.Series(list("aaaaaaad") * 50)
+    assert psi(a, shifted) >= 0.25
+    assert psi_status(0.05) == "Stable" and psi_status(0.3).startswith("Significant")

@@ -1,256 +1,300 @@
-"""Module 2: Portfolio Overview. Where is the default rate higher, and how sure are we?
+"""Loan Portfolio (Business) / Portfolio Overview (Analyst).
 
-Every label-based figure on this page comes from the Train partition only (the
-`eda` stage refuses any other partition). Partition sizes are shown for context."""
+How is the portfolio performing, how much of it is at risk, and what needs attention?
+Observed default figures come from the analysis sample (Train partition); risk bands
+come from the frozen model's scores of every account (no labels needed).
+"""
 
 from __future__ import annotations
 
-import altair as alt
 import pandas as pd
 import streamlit as st
 
+from cri.ui import charts
 from cri.ui import components as ui
 from cri.ui import theme
 from cri.ui.data import Context, read_artefact
-from cri.ui.views.common import start_page
+from cri.ui.views.common import entity, model_name, needs, show_bin, start_page
 
-PARTITION_LABELS = {"train": "Train", "calibration": "Calibration", "threshold": "Threshold-validation",
-                    "test": "Test"}
-PARTITION_JOBS = {
-    "train": "Features, segment analysis, cross-validation, model choice, final fit",
-    "calibration": "Choose and fit the probability calibrator",
-    "threshold": "Verify the cost-based decision threshold",
-    "test": "One final evaluation of everything above",
-}
+BAND_BADGE = {"Low": ("pass", "Low"), "Moderate": ("info", "Moderate"), "High": ("warning", "High"),
+              "Very high": ("error", "Very high")}
+BAND_RANGE = {"Low": "under 10%", "Moderate": "10% to 20%", "High": "20% to 40%", "Very high": "40% or more"}
 
 
-def compare(row: pd.Series, reference: float) -> str:
-    """Segment interval against the Train average: higher, lower or not distinguishable."""
-    if row["ci_low"] > reference:
-        return "higher"
-    if row["ci_high"] < reference:
-        return "lower"
-    return "similar"
+def money(ctx: Context, v) -> str:
+    return ui.fmt_money(v, ctx.ds.currency or "")
 
 
 def render() -> None:
-    ctx, mod = start_page("portfolio_overview")
-    eda_ready = ctx.stage_ready("eda") and ctx.stage_ready("features")
-    kpis = segments = None
-    if eda_ready:
-        try:
-            kpis = read_artefact(ctx, "eda/portfolio_kpis.parquet")
-            segments = read_artefact(ctx, "eda/segment_rates.parquet")
-        except Exception as exc:
-            ui.error_state("Segment analysis", exc)
-            eda_ready = False
-        if kpis is None or segments is None:
-            eda_ready = False
+    ctx, _ = start_page("portfolio")
+    if needs(ctx, "portfolio figures", ["ingest"]):
+        return
+    kpis = read_artefact(ctx, "eda/portfolio_kpis.parquet")
+    segs = read_artefact(ctx, "eda/segment_rates.parquet")
+    factors = read_artefact(ctx, "analysis/factors.parquet")
+    scores = read_artefact(ctx, "explain/scores.parquet")
+    bands = read_artefact(ctx, "evaluation/risk_bands.parquet")
+    metrics = read_artefact(ctx, "evaluation/test_metrics.parquet")
+    warnings = read_artefact(ctx, "monitoring/warnings.parquet")
+    k = kpis.iloc[0] if kpis is not None and not kpis.empty else None
 
-    if eda_ready:
-        _train_kpis(ctx, kpis.iloc[0])
-        _segment_detail(segments, float(kpis.iloc[0]["default_rate"]))
-        _segment_overview(segments, float(kpis.iloc[0]["default_rate"]))
+    _headline(ctx, k, scores)
+    _key_findings(ctx, k, segs, factors, scores, metrics, warnings)
+
+    ui.section(ctx.t("How is the portfolio spread across risk levels?", "Risk-band distribution"),
+               ctx.t("Every customer's predicted chance of default, grouped into four risk bands. The table "
+                     "checks each band against what actually happened to customers the models had not seen.",
+                     "Primary model, calibrated PD, all accounts. Observed rate on Test (frozen run) with Wilson "
+                     "intervals."))
+    if scores is None:
+        needs(ctx, "risk bands", ["explain"])
     else:
-        ui.section("Default rate by segment", "Default rate by segment with Wilson intervals, computed on Train "
-                                              "only.")
-        missing = [k for k in ("features", "eda") if not ctx.stage_ready(k)]
-        ui.empty_state("segment default rates", missing or ["eda"],
-                       note="Segment analysis uses labels, so it waits until the Train partition and the clean "
-                            "feature views exist.")
+        _risk_bands(ctx, scores, bands)
+    ui.section(ctx.t("Which customer groups need attention?", "Highest-rate segments"),
+               ctx.t("Groups whose default rate is clearly above average (their whole 95% range is above it). "
+                     "Groups under 2% of customers are left out.",
+                     "Levels with CI entirely above the Train average and share ≥ 2%, sorted by rate."))
+    if segs is None or k is None:
+        needs(ctx, "customer groups", ["eda"])
+    else:
+        _attention(ctx, segs, float(k["default_rate"]))
 
-    _partitions(ctx)
-    if eda_ready:
-        _lineage(ctx)
+    _trend(ctx)
+    if factors is not None:
+        ui.section(ctx.t("What is associated with default?", "Strongest associations (information value)"),
+                   ctx.t("The five customer characteristics most strongly linked with default in the analysis "
+                         "sample. Association is not cause: these show where to look, not why customers default.",
+                         "Top five features by IV, Train only."))
+        _top_factors(ctx, factors)
 
 
 # --------------------------------------------------------------------------------
-def _train_kpis(ctx: Context, k: pd.Series) -> None:
-    ui.banner("info", "Train partition only.",
-              f"Every default rate on this page uses the {ui.fmt_int(k['accounts'])} Train accounts. "
-              "Calibration, Threshold-validation and Test labels are not read, so later model results stay "
-              "unbiased.")
-    ui.kpi_strip([
-        ui.Kpi("Accounts", ui.fmt_int(k["accounts"]), "Train partition"),
-        ui.Kpi("Default rate", ui.fmt_pct(k["default_rate"]), f"95% CI {ui.fmt_ci(k['ci_low'], k['ci_high'])}"),
-        ui.Kpi("Defaults", ui.fmt_int(k["defaults"]), "Next-month default flag"),
-        ui.Kpi("Median credit limit", ui.fmt_money(k["median_limit"]),
-               f"Total {ui.fmt_money(k['total_limit'])}"),
-        ui.Kpi("Median utilisation", ui.fmt_pct(k["median_utilisation"]), "Latest bill ÷ limit"),
-        ui.Kpi("Late in latest month", ui.fmt_pct(k["share_delayed_latest"]),
-               f"Inactive all 6 months: {ui.fmt_pct(k['share_inactive_all'])}"),
-    ])
+def _headline(ctx: Context, k, scores: pd.DataFrame | None) -> None:
+    ent = entity(ctx)
+    items: list[ui.Kpi] = []
+    ingest = ctx.stage("ingest") or {}
+    total = int(k["all_accounts"]) if k is not None and "all_accounts" in k and not pd.isna(k["all_accounts"]) \
+        else ingest.get("loaded_rows")
+    items.append(ui.Kpi(
+        f"{ent.capitalize()} in portfolio", ui.fmt_int(total), ctx.ds.name[:42],
+        explain=ui.Explain(
+            f"The number of {ent} in the loaded data.",
+            "Every other figure is a share of this portfolio.",
+            f"{ui.fmt_int(total)} {ent} are analysed.",
+            "Check Data Health if this differs from the number you expected.")))
+    if k is not None and "exposure_total" in k and not pd.isna(k["exposure_total"]):
+        word = "Total credit limits" if ctx.ds.spec is not None else "Total loan amount"
+        items.append(ui.Kpi(word, money(ctx, k["exposure_total"]), f"Median {money(ctx, k['exposure_median'])}",
+                            explain=ui.Explain(
+                                f"The sum of {'credit limits' if ctx.ds.spec is not None else 'loan amounts'} "
+                                f"across all {ent}.",
+                                "It is the most the bank could lose if every customer defaulted on the full amount.",
+                                f"The typical {ctx.ds.entity_label} is {money(ctx, k['exposure_median'])}.",
+                                "Compare it with the amount at risk to see how concentrated the risk is.")))
+    if k is not None:
+        rate = float(k["default_rate"])
+        one_in = round(1 / rate) if rate > 0 else None
+        items.append(ui.Kpi(
+            ctx.t(f"{ent.capitalize()} in default", "Default rate (Train)"), ui.fmt_pct(rate),
+            f"95% range {ui.fmt_ci(k['ci_low'], k['ci_high'])}",
+            swatch=theme.RISK["higher"]["color"] if rate >= 0.2 else None,
+            explain=ui.Explain(
+                f"The share of {ent} in the analysis sample that went into default ({ctx.ds.outcome_label}).",
+                "It is the portfolio's basic loss frequency: it drives provisions, pricing and how strict "
+                "lending rules need to be.",
+                (f"About 1 in {one_in} {ent} defaulted. The true rate for this population is very likely between "
+                 f"{ui.fmt_ci(k['ci_low'], k['ci_high'])}.") if one_in else "No defaults were observed.",
+                f"See Customer Groups for where it is concentrated. The analysis sample is "
+                f"{ui.fmt_int(k['accounts'])} {ent}; the rest is held back to test the models fairly.")))
+    if scores is not None:
+        high = scores["risk_band"].isin(["High", "Very high"])
+        share = float(high.mean())
+        sub = f"{ui.fmt_int(high.sum())} {ent}"
+        exp_share = None
+        if "exposure" in scores:
+            e = pd.to_numeric(scores["exposure"], errors="coerce")
+            exp_share = float(e[high].sum() / e.sum()) if e.sum() else None
+            if exp_share is not None:
+                sub += f" · {ui.fmt_pct(exp_share)} of credit"
+        items.append(ui.Kpi(ctx.t("At high risk", "High + Very high band"), ui.fmt_pct(share), sub,
+                            swatch=theme.RISK["higher"]["color"] if share > 0.25 else None,
+                            explain=ui.Explain(
+                                "Customers whose predicted chance of default is 20% or more.",
+                                "They are where most future defaults will come from and where reviews pay off.",
+                                f"{ui.fmt_pct(share)} of {ent} are in these bands"
+                                + (f", holding {ui.fmt_pct(exp_share)} of total credit." if exp_share else "."),
+                                "Open Lending Risk Limit to see how many would be reviewed at different limits.")))
+        exp_def = float(scores["pd"].sum())
+        if "amount_at_risk" in scores:
+            items.append(ui.Kpi(ctx.t("Amount at risk", "Σ PD × exposure"),
+                                money(ctx, scores["amount_at_risk"].sum()),
+                                f"Expected defaults {ui.fmt_int(exp_def)}",
+                                explain=ui.Explain(
+                                    "Each customer's predicted chance of default multiplied by their credit, summed.",
+                                    "It turns risk into money: a guide to how much credit sits with customers "
+                                    "likely to default.",
+                                    f"About {money(ctx, scores['amount_at_risk'].sum())}. It assumes the full amount "
+                                    "is lost, so it is an upper bound on loss, not a loss forecast.",
+                                    "Stress scenarios on Risk Monitoring show how this grows if conditions worsen.")))
+        else:
+            items.append(ui.Kpi("Expected defaults", ui.fmt_int(exp_def), "From model predictions",
+                                explain=ui.Explain(
+                                    "The sum of every customer's predicted chance of default.",
+                                    "It estimates how many customers will default.",
+                                    f"About {ui.fmt_int(exp_def)} {ent} are expected to default.",
+                                    "Compare with the observed default rate to check the model's reliability.")))
+    ui.kpi_strip(items)
+    ui.kpi_explanations(items)
 
 
-def _segment_detail(seg: pd.DataFrame, reference: float) -> None:
-    ui.section("Default rate by segment",
-               "Each point is a segment's default rate; the bar is its 95% Wilson interval. The dashed line is the "
-               "Train average. Colour and shape show whether the whole interval lies above or below it.",
-               aside="Train only")
-    titles = dict(zip(seg["segment"], seg["segment_title"]))
-    keys = list(dict.fromkeys(seg["segment"]))
-    chosen = st.segmented_control("Segment", keys, default=keys[0], format_func=titles.get,
-                                  key="pf_segment", label_visibility="collapsed") or keys[0]
-    data = seg[seg["segment"] == chosen].sort_values("level_order").copy()
-    data["comparison"] = data.apply(compare, axis=1, reference=reference)
-    data["comparison_label"] = data["comparison"].map(lambda c: theme.RISK[c]["label"])
-    data["sample_note"] = data["small_sample"].map({True: "Small sample", False: ""})
-    description = str(data["segment_description"].iloc[0])
+def _key_findings(ctx: Context, k, segs, factors, scores, metrics, warnings) -> None:
+    items = []
+    ent = entity(ctx)
+    if k is not None:
+        rate = float(k["default_rate"])
+        if rate > 0:
+            items.append(("risk" if rate >= 0.15 else "info", f"{ui.fmt_pct(rate)} of {ent} defaulted.",
+                          f"That is about 1 in {round(1 / rate)}: in 1,000 similar {ent}, expect roughly "
+                          f"{round(rate * 1000):,} defaults."))
+    if segs is not None and k is not None and not segs.empty:
+        avg = float(k["default_rate"])
+        cand = segs[(~segs["small_sample"]) & (segs["share_of_accounts"] >= 0.02) & (segs["ci_low"] > avg)]
+        if not cand.empty:
+            top = cand.sort_values("default_rate", ascending=False).iloc[0]
+            items.append(("risk", f"{top['segment_title']} “{show_bin(ctx, top['segment'], top['level'])}” defaults at "
+                                  f"{ui.fmt_pct(top['default_rate'])}.",
+                          f"{top['default_rate'] / avg:.1f} times the average; {ui.fmt_pct(top['share_of_accounts'])} "
+                          f"of {ent} are in this group."))
+        low = segs[(~segs["small_sample"]) & (segs["share_of_accounts"] >= 0.05) & (segs["ci_high"] < avg)]
+        if not low.empty:
+            best = low.sort_values("default_rate").iloc[0]
+            items.append(("good", f"Lowest risk: {best['segment_title'].lower()} “{best['level']}” at "
+                                  f"{ui.fmt_pct(best['default_rate'])}.",
+                          f"{ui.fmt_pct(best['share_of_accounts'])} of {ent} are in this group."))
+    if factors is not None and not factors.empty:
+        f = factors.iloc[0]
+        items.append(("info", f"{f['label']} is the characteristic most strongly linked with default.",
+                      f"Strength: {str(f['strength']).lower()}. Its highest-risk group "
+                      f"(“{show_bin(ctx, f['feature'], f['highest_bin'])}”) "
+                      f"defaults at {ui.fmt_pct(f['highest_rate'])}. Linked does not mean it causes default."))
+    if metrics is not None and scores is not None:
+        primary = (ctx.stage("models") or {}).get("primary_model")
+        auc = metrics[(metrics["model"] == primary) & (metrics["metric"] == "roc_auc")]
+        if not auc.empty:
+            v = float(auc["value"].iloc[0])
+            items.append(("info", f"The {model_name(ctx, primary).split(' (')[0].lower()} ranks risk correctly "
+                                  f"{v:.0%} of the time on {ent} it had not seen.",
+                          "Take one customer who defaulted and one who did not: this is how often the model gave "
+                          "the defaulter the higher risk (50% would be guessing)."))
+    if warnings is not None:
+        n = int(warnings["severity"].isin(["error", "warning"]).sum())
+        if n:
+            items.append(("watch", f"{n} early warning{'s' if n > 1 else ''} on Risk Monitoring.",
+                          str(warnings.iloc[0]["title"]) + "."))
+    ui.findings(items)
 
-    left, right = st.columns([5, 7], gap="large")
+
+def _risk_bands(ctx: Context, scores: pd.DataFrame, bands: pd.DataFrame | None) -> None:
+    g = scores.groupby("risk_band").agg(accounts=("pd", "size"), mean_pd=("pd", "mean"))
+    if "exposure" in scores:
+        g["exposure"] = pd.to_numeric(scores["exposure"], errors="coerce").groupby(scores["risk_band"]).sum()
+    g = g.reindex([b for b in charts.BAND_ORDER if b in g.index]).reset_index().rename(columns={"risk_band": "band"})
+    g["share"] = g["accounts"] / g["accounts"].sum()
+    left, right = st.columns([2, 3], gap="large")
     with left:
-        st.html(f'<p class="cri-caption"><b>{ui.escape(titles[chosen])}.</b> {ui.escape(description)}.</p>')
-        theme.chart(_dot_whisker(data, reference), key=f"pf_chart_{chosen}")
-        st.html('<div class="cri-legend">' + "".join(
-            f'<span><span style="color:{r["color"]};font-size:0.95rem">'
-            f'{"▲" if r["shape"] == "triangle-up" else "▼" if r["shape"] == "triangle-down" else "●"}</span>'
-            f'{ui.escape(r["label"])}</span>' for r in theme.RISK.values())
-            + '<span><span style="color:#7d8899">○</span>Hollow: small sample</span></div>')
+        theme.chart(charts.band_bars(g, "accounts", entity(ctx).capitalize()), key="pf_bands")
+    primary = (ctx.stage("models") or {}).get("primary_model")
+    if bands is not None and primary:
+        b = bands[bands["model"] == primary][["band", "observed", "ci_low", "ci_high"]]
+        g = g.merge(b, on="band", how="left")
+    g["range"] = g["band"].map(BAND_RANGE)
+    g["band_badge"] = g["band"].map(BAND_BADGE)
+    cols = [ui.Col("band_badge", "Risk band", "badge"), ui.Col("range", "Predicted chance", "muted_nowrap"),
+            ui.Col("accounts", entity(ctx).capitalize(), "int"), ui.Col("share", "Share", "pct")]
+    if "exposure" in g:
+        g["exposure_share"] = g["exposure"] / g["exposure"].sum()
+        cols.append(ui.Col("exposure_share", "Share of credit", "pct"))
+    if "observed" in g:
+        g["check"] = [f"{ui.fmt_pct(o)} ({ui.fmt_ci(lo, hi)})" for o, lo, hi in zip(g["observed"], g["ci_low"],
+                                                                                   g["ci_high"])]
+        cols.append(ui.Col("check", ctx.t("Actually defaulted", "Observed (Test)"), "nowrap"))
     with right:
-        view = data.assign(
-            versus=data["comparison"].map(lambda c: (theme.RISK[c]["severity"], theme.RISK[c]["short"])),
-            interval=data["default_rate"],
-            ci=data.apply(lambda r: ui.fmt_ci(r["ci_low"], r["ci_high"]), axis=1),
-            level_label=data.apply(lambda r: r["level"] + (" (small sample)" if r["small_sample"] else ""), axis=1),
-        )
-        ui.table(view, [
-            ui.Col("level_label", "Segment level", "strong_nowrap"),
-            ui.Col("accounts", "Accounts", "int"),
-            ui.Col("share_of_accounts", "Share", "pct"),
-            ui.Col("defaults", "Defaults", "int"),
-            ui.Col("default_rate", "Rate", "pct"),
-            ui.Col("ci", "95% CI", "muted_nowrap"),
-            ui.Col("versus", "Vs average", "badge"),
-        ], caption=f"Train average {ui.fmt_pct(reference)}. Small sample: fewer than 500 accounts or 30 defaults; "
-                   "read its rate with care.")
+        ui.table(g, cols, caption=ctx.t("“Actually defaulted” uses held-back customers the models never saw, so it is "
+                                    "a fair check that each band means what it says.",
+                                        "Observed = Test partition, frozen run; bands from calibrated PD."))
 
 
-def _dot_whisker(data: pd.DataFrame, reference: float) -> alt.LayerChart:
-    order = data["level"].tolist()
-    lo = min(float(data["ci_low"].min()), reference)
-    hi = max(float(data["ci_high"].max()), reference)
-    pad = 0.06 * (hi - lo or 0.1)
-    x_scale = alt.Scale(domain=[max(0.0, lo - pad), min(1.0, hi + pad)], nice=False, zero=False)
-    risk = theme.RISK
-    color = alt.Color("comparison_label:N", legend=None,
-                      scale=alt.Scale(domain=[r["label"] for r in risk.values()],
-                                      range=[r["color"] for r in risk.values()]))
-    shape = alt.Shape("comparison_label:N", legend=None,
-                      scale=alt.Scale(domain=[r["label"] for r in risk.values()],
-                                      range=[r["shape"] for r in risk.values()]))
-    y = alt.Y("level:N", sort=order, title=None, axis=alt.Axis(labelLimit=220, labelFontSize=12))
-    tooltip = [alt.Tooltip("level:N", title="Level"),
-               alt.Tooltip("accounts:Q", title="Accounts", format=","),
-               alt.Tooltip("defaults:Q", title="Defaults", format=","),
-               alt.Tooltip("default_rate:Q", title="Default rate", format=".1%"),
-               alt.Tooltip("ci_low:Q", title="95% CI low", format=".1%"),
-               alt.Tooltip("ci_high:Q", title="95% CI high", format=".1%"),
-               alt.Tooltip("comparison_label:N", title="Vs Train average"),
-               alt.Tooltip("sample_note:N", title="Note")]
-    base = alt.Chart(data)
-    whisker = base.mark_rule(strokeWidth=2.5, strokeCap="round").encode(
-        y=y, x=alt.X("ci_low:Q", scale=x_scale, title="Default rate (95% interval)",
-                     axis=alt.Axis(format=".0%", tickCount=6)),
-        x2="ci_high:Q", color=color, tooltip=tooltip)
-    filled = base.transform_filter(~alt.datum.small_sample).mark_point(
-        size=110, filled=True, stroke="#ffffff", strokeWidth=1.5, opacity=1).encode(
-        y=y, x="default_rate:Q", color=color, shape=shape, tooltip=tooltip)
-    hollow = base.transform_filter(alt.datum.small_sample).mark_point(
-        size=110, filled=False, strokeWidth=2, opacity=1).encode(
-        y=y, x="default_rate:Q", color=color, shape=shape, tooltip=tooltip)
-    ref = alt.Chart(pd.DataFrame({"x": [reference], "label": [f"Train average {reference:.1%}"]}))
-    rule = ref.mark_rule(strokeDash=[4, 3], color=theme.INK_FAINT, strokeWidth=1.2).encode(x="x:Q")
-    label = ref.mark_text(align="left", dx=4, dy=-6, fontSize=11, color=theme.INK_MUTED).encode(
-        x="x:Q", y=alt.value(0), text="label:N")
-    height = max(150, 38 * len(order) + 50)
-    return alt.layer(rule, whisker, filled, hollow, label).properties(height=height)
-
-
-def _segment_overview(seg: pd.DataFrame, reference: float) -> None:
-    ui.section("Segments at a glance",
-               "The lowest- and highest-rate level of every segment. A wide spread means the segment separates "
-               "risk well; it is a descriptive Train result, not a model result.")
-    rows = []
-    for key, g in seg.groupby("segment", sort=False):
-        reliable = g[~g["small_sample"]] if (~g["small_sample"]).sum() >= 2 else g
-        low = reliable.loc[reliable["default_rate"].idxmin()]
-        high = reliable.loc[reliable["default_rate"].idxmax()]
-        rows.append({
-            "segment": g["segment_title"].iloc[0], "levels": len(g),
-            "low_level": low["level"], "low_rate": low["default_rate"],
-            "high_level": high["level"], "high_rate": high["default_rate"],
-            "spread": f"{100 * (high['default_rate'] - low['default_rate']):.1f} pts",
-            "small": int(g["small_sample"].sum()),
-        })
-    view = pd.DataFrame(rows).sort_values("high_rate", ascending=False)
-    view["small"] = view["small"].map(lambda n: ("warning", f"{n} small") if n else ("neutral", "None"))
-    ui.table(view, [
-        ui.Col("segment", "Segment", "strong"),
-        ui.Col("levels", "Levels", "int"),
-        ui.Col("low_level", "Lowest-rate level"),
-        ui.Col("low_rate", "Rate", "pct"),
-        ui.Col("high_level", "Highest-rate level"),
-        ui.Col("high_rate", "Rate", "pct"),
-        ui.Col("spread", "Spread", "muted"),
-        ui.Col("small", "Small-sample levels", "badge"),
-    ], caption="Lowest and highest exclude small-sample levels when at least two other levels exist.")
-
-
-def _partitions(ctx: Context) -> None:
-    ui.section("Data partitions", "How the labelled data is divided. Each partition makes exactly one decision.")
-    split = ctx.stage("split")
-    if not split:
-        ui.empty_state("partition summary", ["ingest", "split"] if not ctx.stage_ready("ingest") else ["split"])
+def _attention(ctx: Context, segs: pd.DataFrame, avg: float) -> None:
+    cand = segs[(~segs["small_sample"]) & (segs["share_of_accounts"] >= 0.02) & (segs["ci_low"] > avg)].copy()
+    if cand.empty:
+        ui.note("No group's default rate is clearly above the average.")
         return
-    try:
-        summary = read_artefact(ctx, "split/partition_summary.parquet")
-        folds = read_artefact(ctx, "split/fold_summary.parquet")
-    except Exception as exc:
-        ui.error_state("Partition summary", exc)
-        return
-    if summary is None:
-        ui.empty_state("partition summary", ["split"])
-        return
-
-    view = summary.copy()
-    view["partition_label"] = view["partition"].map(PARTITION_LABELS)
-    view["job"] = view["partition"].map(PARTITION_JOBS)
-    view["used"] = view["partition"].map(
-        lambda p: ("info", "Used on this page") if p == "train" else ("neutral", "Not read"))
-    left, right = st.columns([3, 1.25], gap="large")
+    cand = cand.sort_values("default_rate", ascending=False).head(6)
+    cand["group"] = cand["segment_title"] + ": " + [show_bin(ctx, s_, lv) for s_, lv in zip(cand["segment"],
+                                                                                          cand["level"])]
+    cand["times"] = (cand["default_rate"] / avg).map(lambda v: f"{v:.1f}×")
+    left, right = st.columns([1, 1], gap="large")
     with left:
-        ui.table(view, [
-            ui.Col("partition_label", "Partition", "strong"),
-            ui.Col("rows", "Rows", "int"),
-            ui.Col("share", "Share", "share"),
-            ui.Col("job", "Its only job", "wrap"),
-            ui.Col("used", "Labels here", "badge"),
-        ], caption="Default counts per partition are kept for the stratification check and are not shown for "
-                   "the held-out partitions.")
+        theme.chart(charts.rate_bars(cand, "group", avg), key="pf_attention")
     with right:
-        if folds is not None and not folds.empty:
-            fold_view = folds.assign(fold=(folds["cv_fold"] + 1).map(lambda f: f"Fold {f}"))
-            ui.table(fold_view, [
-                ui.Col("fold", "Train CV fold", "strong"),
-                ui.Col("rows", "Rows", "int"),
-                ui.Col("bad_rate", "Default rate", "pct"),
-            ], caption="Stratification check: each fold keeps the Train default rate.")
+        ui.table(cand, [ui.Col("group", "Group", "strong"), ui.Col("accounts", ctx.t("Customers", "Accounts"), "int"),
+                    ui.Col("share_of_accounts", "Share", "pct"), ui.Col("default_rate", "Default rate", "pct"),
+                        ui.Col("times", "vs average", "muted")],
+                 caption=f"Dashed line on the chart: the {ui.fmt_pct(avg)} average. Lines across each bar: 95% range.")
 
 
-def _lineage(ctx: Context) -> None:
-    split = ctx.stage("split") or {}
-    feats = ctx.stage("features") or {}
-    eda = ctx.stage("eda") or {}
-    with st.expander("Reproducibility record", expanded=False):
-        ui.key_values({
-            "Split SHA-256": split.get("sha256", ""),
-            "Split seed and CV folds": f"{split.get('seed', '')} · {split.get('cv_folds', '')} folds",
-            "Feature SQL SHA-256": feats.get("sql_sha256", ""),
-            "Feature sets": f"S0 profile: {len(feats.get('s0', []))} · S1 profile + behaviour: "
-                            f"{len(feats.get('s1', []))}",
-            "Feature build": feats.get("build_id", ""),
-            "Segment analysis run": eda.get("eda_id", ""),
-            "Partitions read": ", ".join(eda.get("partitions", [])),
-        })
-        st.caption("Rebuilding from the same source file gives the same hashes. They are recorded in PostgreSQL "
-                   "(meta.feature_builds, meta.eda_runs) and in the artefact manifest.")
+def _trend(ctx: Context) -> None:
+    trend = read_artefact(ctx, "analysis/trend.parquet")
+    monthly = read_artefact(ctx, "monitoring/monthly_behaviour.parquet")
+    if trend is not None and not trend.empty:
+        ui.section(ctx.t("How has the default rate changed over time?", "Default rate by period (Train)"),
+                   "Default rate of customers grouped by their date, with its 95% range. Periods with few customers "
+                   "have wide ranges.")
+        left, right = st.columns([3, 2], gap="large")
+        with left:
+            theme.chart(charts.line_rate(trend, "period_start", "default_rate", y_title="Default rate",
+                                         band=("ci_low", "ci_high")), key="pf_trend")
+        with right:
+            ui.table(trend.tail(8).iloc[::-1], [ui.Col("period", "Period", "strong"),
+                                                ui.Col("accounts_all", "Customers", "int"),
+                                                ui.Col("default_rate", "Default rate", "pct")])
+    elif monthly is not None and not monthly.empty:
+        ui.section(ctx.t("How has repayment behaviour changed month by month?", "Monthly behaviour, all accounts"),
+                   "Share of customers two or more months late in each month of the observation window "
+                   "(April to September 2005). Default is measured in the month after.")
+        left, right = st.columns([3, 2], gap="large")
+        data = monthly.copy()
+        data["month"] = data["period_month"].dt.strftime("%b %Y")
+        with left:
+            theme.chart(charts.line_rate(data, "month", "share_late_2plus",
+                                         y_title="Customers 2+ months late", fmt=".1%",
+                                         color=theme.RISK["higher"]["color"]), key="pf_monthly")
+        with right:
+            data["paid_share"] = data["paid"] / data["billed"]
+            ui.table(data.iloc[::-1], [ui.Col("month", "Month", "strong"),
+                                       ui.Col("share_late_2plus", "2+ months late", "pct"),
+                                       ui.Col("billed", "Total billed", "money"),
+                                       ui.Col("paid_share", "Repaid vs billed", "pct")],
+                     caption="Being one month late is recorded almost only in September, so the chart uses delays "
+                             "of two or more months, which are comparable across months.")
+    elif ctx.ds.kind == "uploaded" and "date" not in ctx.ds.business:
+        ui.section("How has the default rate changed over time?")
+        ui.unavailable("A trend over time", "No date column was mapped for this dataset, so customers cannot be "
+                       "placed in time.", how="Map a date column on the Datasets page to add this view.")
+
+
+def _top_factors(ctx: Context, factors: pd.DataFrame) -> None:
+    top = factors.head(5).copy()
+    tone = {"Very strong": ("error", "Very strong"), "Strong": ("warning", "Strong"),
+            "Moderate": ("info", "Moderate"), "Weak": ("neutral", "Weak"), "Very weak": ("neutral", "Very weak")}
+    top["str"] = top["strength"].map(lambda s: tone.get(s, ("neutral", s)))
+    top["story"] = [f"Highest risk: “{show_bin(ctx, f, h)}” at {ui.fmt_pct(hr)}; lowest: “{show_bin(ctx, f, lo)}” "
+                    f"at {ui.fmt_pct(lr)}"
+                    for f, h, hr, lo, lr in zip(top["feature"], top["highest_bin"], top["highest_rate"],
+                                                top["lowest_bin"], top["lowest_rate"])]
+    cols = [ui.Col("rank", "#", "muted"), ui.Col("label", "Characteristic", "strong"),
+            ui.Col("str", "Link with default", "badge"), ui.Col("story", "What the data shows", "wrap")]
+    if ctx.analyst:
+        top["iv"] = top["information_value"].map(lambda v: f"{v:.3f}")
+        cols.insert(3, ui.Col("iv", "IV", "muted"))
+    ui.table(top, cols)

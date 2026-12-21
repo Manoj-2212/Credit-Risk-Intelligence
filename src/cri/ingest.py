@@ -216,11 +216,7 @@ def run_ingest(settings: Settings, db: DatabaseSettings, spec: DatasetSpec, path
     })
     if run["status"] == "succeeded":
         # Everything downstream belongs to the previous load and is now stale.
-        from cri.features import EDA_FILES, FEATURE_FILES
-
-        artefacts.remove_stage_outputs(base, "split", SPLIT_FILES)
-        artefacts.remove_stage_outputs(base, "features", FEATURE_FILES)
-        artefacts.remove_stage_outputs(base, "eda", EDA_FILES)
+        artefacts.invalidate_after(base, "ingest")
         log.info("Ingestion succeeded", extra={"ctx": {**ctx, "rows": len(typed)}})
         return IngestResult(run_id, "succeeded", len(typed), findings)
 

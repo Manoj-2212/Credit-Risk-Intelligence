@@ -2,15 +2,31 @@
 
 The single source of continuity between sessions. Update it at the end of every working session.
 
-## Current status (20 December 2026)
+## Current status (21 December 2026)
 
 | Item | State |
 |---|---|
-| Phase | **Phase 2 complete and pushed** (features, Train-only EDA, leakage tests, Portfolio Overview, interface redesign). Next: Phase 3 (models and validation), plan first |
+| Phase | **Product transformation complete and pushed** (Phase 3 models plus Business/Analyst modes, dataset upload, new pages). Plan: docs/PRODUCT_PLAN.md. Next: Manoj verifies on Windows 11, then remaining Phase 4–5 items (see below) |
 | Product name | Credit Risk Intelligence (full title: Credit Risk Intelligence & Predictive Analytics Platform). Python package and command: `cri` |
 | Repository | github.com/Manoj-2212/Credit-Risk-Intelligence (private), branch `main` |
 | Data | Official UCI file downloaded and verified; SHA-256 `30c6be3a…00933` recorded in the dataset specification |
-| Results | Descriptive Train-only statistics only. No model has been trained; no model metric may be quoted |
+| Results | Real models trained and tested once on Test (UCI): ROC-AUC LightGBM 0.779 (0.764–0.794), Logistic Regression 0.763 (0.748–0.779), scorecard 0.759 (0.744–0.775); Brier 0.1343 / 0.1377 / 0.1392; risk limit 16.7% |
+
+## Product transformation outcome (21 December 2026)
+
+Built: dataset abstraction for specification files and uploads; upload flow (CSV/Excel, profile, mapping, outcome definition, validation, isolated load into PostgreSQL); risk-factor analysis, customer groups, statistics and trends; Logistic Regression, WoE scorecard and LightGBM with calibration, single-use Test evaluation, frozen hash-checked bundle; scores, reasons and TreeSHAP contributions; monitoring (PSI, performance by partition, stress, factor what-ifs, early warnings); new interface with Business Mode (default) and Analyst Mode, 9 business pages and 3 analyst tools. Decisions D26–D33.
+
+Verified in the sandbox (PostgreSQL 18):
+
+| Check | Outcome |
+|---|---|
+| Full test suite | 171 passed, 0 skipped (UI tests run every page in both modes on real pipeline results for UCI-layout and uploaded data) |
+| UCI split hash | Unchanged: 08c9d9ea…6544 |
+| Model run on the real file | CV AUC LightGBM 0.789, Logistic 0.780, scorecard 0.776; primary LightGBM; LightGBM 88 rounds; Logistic C 0.1; 11 scorecard characteristics; all calibrators identity |
+| Retraining | Same bundle SHA-256 (5833e26e…fe9e) on a second run |
+| Upload through the browser | A 999-row public loan file: mapped, validated, loaded and all analyses run; every page rendered in both modes |
+
+Carried forward: A1 payment-alignment sensitivity run; D14 still provisional; feature-set (S0/S1/S2) comparison; fairness audit page for sensitive columns; model card.
 
 ## Phase 1 outcome
 
@@ -124,3 +140,4 @@ Everything not listed above is unchanged from v3.
 - 2026-12-20: Built and tested Phase 1; verified the real UCI file.
 - 2026-12-20: Renamed the product to Credit Risk Intelligence (package `cri`, decision D17), re-ran the real-data pipeline (identical split hash) and all 62 tests, pushed to Manoj-2212/Credit-Risk-Intelligence.
 - 2026-12-20: Manoj verified Phase 1 on Windows 11 (62 tests, matching split). Built Phase 2 (features, partition guard, Train-only EDA, leakage tests, D18–D24) and the interface redesign (D25); 85 tests passing; pushed.
+- 2026-12-21: Product transformation (Manoj's request): plan in docs/PRODUCT_PLAN.md, then built uploads, analysis, three models, explanations, monitoring and the two-mode interface; 171 tests passing; pushed.

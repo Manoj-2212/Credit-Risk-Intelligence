@@ -13,11 +13,11 @@ import pandas as pd
 import streamlit as st
 
 from cri.ui import theme
-from cri.ui.registry import CURRENT_PHASE, STAGES, Module
+from cri.ui.registry import STAGES
 
-__all__ = ["escape", "badge", "context_bar", "page_header", "banner", "section", "Kpi", "kpi_strip", "Col",
-           "table", "empty_state", "error_state", "key_values", "bullet_list", "fmt_int", "fmt_pct",
-           "fmt_money", "fmt_ci"]
+__all__ = ["escape", "badge", "context_bar", "page_header", "banner", "section", "Explain", "Kpi", "kpi_strip",
+           "kpi_explanations", "findings", "note", "unavailable", "Col", "table", "empty_state", "error_state",
+           "key_values", "bullet_list", "fmt_int", "fmt_pct", "fmt_money", "fmt_ci"]
 
 
 # --------------------------------------------------------------------------------
@@ -75,7 +75,7 @@ def context_bar(crumbs: Sequence[str], chips: Sequence[tuple[str, str, str | Non
             f'<div class="cri-chips">{chip_html}</div></div>')
 
 
-def page_header(module: Module | None, title: str, question: str) -> None:
+def page_header(module, title: str, question: str) -> None:
     st.html(f'<div class="cri-head"><h1>{escape(title)}</h1><p>{escape(question)}</p></div>')
 
 
@@ -100,11 +100,21 @@ def section(title: str, caption: str | None = None, aside: str | None = None) ->
 
 
 @dataclass(frozen=True)
+class Explain:
+    """The four questions every headline figure answers (text generated from the numbers)."""
+    meaning: str
+    why: str
+    indicates: str
+    action: str
+
+
+@dataclass(frozen=True)
 class Kpi:
     label: str
     value: str
     sub: str = ""
     swatch: str | None = None   # optional colour chip that ties the figure to a chart series or a risk state
+    explain: Explain | None = None
 
 
 def kpi_strip(items: Sequence[Kpi]) -> None:
@@ -115,6 +125,45 @@ def kpi_strip(items: Sequence[Kpi]) -> None:
         + f'{escape(k.value)}</div><div class="s">{escape(k.sub) or "&nbsp;"}</div></div>'
         for k in items)
     st.html(f'<div class="cri-kpis" style="--n:{len(items)}">{cells}</div>')
+
+
+def kpi_explanations(items: Sequence[Kpi], *, expanded: bool = False) -> None:
+    rows = [k for k in items if k.explain]
+    if not rows:
+        return
+    with st.expander("What do these figures mean?", expanded=expanded, icon=":material/help:"):
+        body = "".join(
+            f'<div class="cri-explain"><div class="h">{escape(k.label)} <b>{escape(k.value)}</b></div>'
+            f'<dl><dt>What it means</dt><dd>{escape(k.explain.meaning)}</dd>'
+            f'<dt>Why it matters</dt><dd>{escape(k.explain.why)}</dd>'
+            f'<dt>What this result shows</dt><dd>{escape(k.explain.indicates)}</dd>'
+            f'<dt>What to look at next</dt><dd>{escape(k.explain.action)}</dd></dl></div>' for k in rows)
+        st.html(f'<div class="cri-explain-grid">{body}</div>')
+
+
+_TONE = {"risk": ("#c62f2c", "▲"), "good": ("#18794e", "▼"), "watch": ("#a86400", "●"), "info": ("#1b64be", "●"),
+         "neutral": ("#7d8899", "●")}
+
+
+def findings(items: Sequence[tuple[str, str, str]], *, title: str = "Key findings") -> None:
+    """Plain-language findings: (tone, headline, detail). tone: risk | good | watch | info | neutral."""
+    if not items:
+        return
+    lis = "".join(
+        f'<li><span class="mk" style="color:{_TONE.get(t, _TONE["neutral"])[0]}">{_TONE.get(t, _TONE["neutral"])[1]}'
+        f'</span><div><b>{escape(h)}</b> {escape(d)}</div></li>' for t, h, d in items)
+    st.html(f'<div class="cri-findings"><div class="t">{escape(title)}</div><ul>{lis}</ul></div>')
+
+
+def note(text: str) -> None:
+    st.html(f'<p class="cri-note">{escape(text)}</p>')
+
+
+def unavailable(what: str, reason: str, *, how: str | None = None) -> None:
+    """A result the selected dataset cannot support, with the reason. Never a placeholder."""
+    extra = f"<p>{escape(how)}</p>" if how else ""
+    st.html(f'<div class="cri-empty" role="note"><div class="ic">–</div><div class="body">'
+            f"<h4>{escape(what)} is not available for this dataset</h4><p>{escape(reason)}</p>{extra}</div></div>")
 
 
 def key_values(items: dict[str, str]) -> None:
@@ -217,19 +266,21 @@ def table(frame: pd.DataFrame, columns: Sequence[Col], *, max_height: int | None
 # --------------------------------------------------------------------------------
 # states
 
-def empty_state(what: str, stage_keys: tuple[str, ...] | list[str], *, note: str | None = None) -> None:
-    """Honest not-available panel: what is missing, which stage makes it, how, and when."""
+def empty_state(what: str, stage_keys: tuple[str, ...] | list[str], *, note: str | None = None,
+                uploaded: bool = False) -> None:
+    """Honest not-available panel: what is missing, which step makes it and how to run it."""
     stages = [STAGES[k] for k in stage_keys]
-    produced = "; ".join(f"{s.label} (Phase {s.phase})" for s in stages)
-    commands = " then ".join(f"<code>{escape(s.command)}</code>" for s in stages)
-    built_now = all(s.phase <= CURRENT_PHASE for s in stages)
-    run_line = (f"<p><b>Run:</b> {commands}</p>" if built_now
-                else f"<p><b>Command once built:</b> {commands}</p>")
+    produced = "; ".join(s.business for s in stages)
+    if uploaded:
+        run_line = "<p><b>How:</b> open <b>Datasets</b> and press <b>Run analyses</b> for this dataset.</p>"
+    else:
+        commands = " then ".join(f"<code>{escape(s.command)}</code>" for s in dict.fromkeys(stages))
+        run_line = f"<p><b>Run:</b> {commands}</p>"
     extra = f"<p>{escape(note)}</p>" if note else ""
     st.html(
         f'<div class="cri-empty" role="note"><div class="ic">∅</div><div class="body">'
         f"<h4>Not available yet: {escape(what)}</h4>"
-        f"<p><b>Produced by:</b> {escape(produced)}</p>{run_line}{extra}"
+        f"<p><b>Needs:</b> {escape(produced)}</p>{run_line}{extra}"
         f"<p>No placeholder or example numbers are shown in its place.</p></div></div>"
     )
 
