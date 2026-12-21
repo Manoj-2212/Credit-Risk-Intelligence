@@ -1,12 +1,25 @@
 # Credit Risk Intelligence & Predictive Analytics Platform
 
-A validation-first credit-risk analytics platform built on PostgreSQL 18 and Streamlit. It estimates default probabilities, compares Logistic Regression, a Weight-of-Evidence scorecard and LightGBM, calibrates and explains them, and simulates cutoff decisions under cost assumptions you set.
+A validation-first credit-risk analytics platform: a Python engine on PostgreSQL 18, a FastAPI layer and a React web interface. It estimates default probabilities, compares Logistic Regression, a Weight-of-Evidence scorecard and LightGBM, calibrates and explains them, and simulates cutoff decisions under cost assumptions you set.
 
 The platform is dataset-agnostic: each dataset is described by a specification file in `datasets/` (column mapping, types, roles, validation rules). The first dataset is the UCI **Default of Credit Card Clients** data (30,000 Taiwanese cardholders, April to September 2005, outcome in October 2005).
 
-> **Status: product transformation complete (Phase 3 models included).** Two user experiences (Business Mode by default, Analyst Mode for technical detail), dataset upload with schema mapping, three trained and tested risk models, explanations, a risk-limit simulator and monitoring. See [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: complete (Phases 1 to 6).** Data foundation, SQL features with leakage tests, three validated models, explanations, monitoring, a fairness and robustness audit, dataset upload, and a web interface with Business and Analyst modes. 182 automated tests. See [docs/PROGRESS.md](docs/PROGRESS.md), the [model card](docs/MODEL_CARD.md) and the [limitations](docs/LIMITATIONS.md).
 >
 > It supports analytical decisions. It does not approve or decline real applications and claims no regulatory compliance.
+
+## Results on the UCI reference dataset
+
+| | LightGBM (primary) | Logistic Regression | WoE scorecard |
+|---|---|---|---|
+| Test ROC-AUC (95% range) | 0.779 (0.764–0.794) | 0.763 (0.748–0.779) | 0.759 (0.744–0.775) |
+| Test Brier score | 0.1343 | 0.1377 | 0.1392 |
+| Cross-validated AUC on Train | 0.789 | 0.780 | 0.776 |
+
+Test was read once, after everything was frozen. Predicted default rates match the actual rate in
+every risk band. At the 16.7% risk limit (illustrative loss 5 : margin 1) LightGBM flags 42.8% of
+Test accounts and catches 72.4% of defaults. The fairness audit finds every group of 100 or more
+accounts, by sex and age band, within its guidelines; details in the [model card](docs/MODEL_CARD.md).
 
 ## What works now
 
@@ -20,22 +33,25 @@ The platform is dataset-agnostic: each dataset is described by a specification f
 | Risk factors (information value, ranking power, tests), customer groups with 95% ranges, correlations, distributions, outliers, trends when a date exists | Done |
 | Logistic Regression, WoE points scorecard and LightGBM; calibration; single-use Test evaluation with bootstrap ranges; frozen, hash-checked model bundle | Done |
 | Customer risk explanations (scorecard reasons, TreeSHAP contributions), risk-limit simulator, stress scenarios, data-change (PSI) monitoring, early warnings | Done |
-| Interface: Business Mode (default) and Analyst Mode, 9 business pages and 3 analyst tools | Done |
+| Fairness audit by sex and age band, profile-only vs full feature comparison, payment-alignment (A1) sensitivity; none of them reads Test | Done |
+| Web interface (React + FastAPI): Business Mode and Analyst Mode, light and dark themes, quick search, exports, printable report | Done |
+| Model card and limitations | Done ([docs/MODEL_CARD.md](docs/MODEL_CARD.md), [docs/LIMITATIONS.md](docs/LIMITATIONS.md)) |
 
-## The web application (new)
+## The web application
 
-Credit Risk Intelligence now has a React interface over a small FastAPI layer. The Python
-engine, PostgreSQL 18 database, models, tests and leakage controls are unchanged; the API
-only reads their saved results and runs the same pipeline.
+A React interface over a small FastAPI layer. The API adds no modelling: it reads the saved
+results of the Python engine and runs the same pipeline as the command line.
 
 ```
 python -m cri serve          # http://127.0.0.1:8000
 ```
 
 * **Business Mode**: Portfolio, Watchlist, Customer lookup, Alerts, Customer groups, Risk
-  drivers, Risk limit simulator, Reports and exports, Datasets and uploads, Browse data.
-* **Analyst Mode**: Model comparison, Validation and leakage, Monitoring and stress, Factor
-  statistics, Data health, plus the shared analysis pages with technical detail.
+  drivers, Risk limit simulator, Trust and fairness, Reports and exports, Datasets and uploads,
+  Browse data.
+* **Analyst Mode**: Model comparison, Validation and leakage, Monitoring and stress, Fairness and
+  robustness, Factor statistics, Data health, plus the shared analysis pages with technical detail.
+* Ctrl+K opens a quick search for pages, datasets and customer IDs; the sidebar can be collapsed.
 * Light and dark themes (button at the top right).
 * "Run all analyses" button for any dataset; an upload wizard that detects headers and
   separators, suggests the outcome, and blocks columns that give the outcome away.
@@ -51,18 +67,22 @@ npm install
 npm run build        # or: npm run dev  (with python -m cri serve running)
 ```
 
-The earlier Streamlit dashboard still works with `python -m cri app`.
+The earlier Streamlit dashboard is still included (`python -m cri app`) but is no longer developed; the React app replaces it.
 
 ## Two ways to use it
 
-* **Business Mode** (default) uses banking language: Loan Portfolio, Customer Groups, Risk Factors, Customer Risk Explanation, Compare Risk Models, Lending Risk Limit, Risk Monitoring, Data Health and Datasets. Headline figures open an explanation of what they mean, why they matter, what the result shows and what to look at next.
-* **Analyst Mode** (switch in the sidebar) keeps the technical names and adds Statistical Analysis, Model Validation, and Features and Leakage: cross-validation folds, ROC and precision-recall curves, calibration, coefficients, scorecard points, importance, PSI, partitions and lineage hashes.
+* **Business Mode** (default) answers a credit manager's questions in plain language: how risky is
+  the portfolio, who needs review and why, what a different risk limit would cost, and whether the
+  scores can be trusted.
+* **Analyst Mode** (switch in the sidebar) shows the evidence: cross-validation, Test results with
+  bootstrap ranges, calibration, leakage and partition checks, factor statistics, PSI and stress
+  tests, the fairness audit, and model hashes.
 
 ## Upload your own dataset
 
-Open **Datasets** in the sidebar and choose a CSV or Excel file with one row per loan or customer and a column that records default. The page shows what is in the file, suggests what each column is (risk factor, ID, outcome, date, sensitive, or do-not-use), and asks which outcome values mean default. Values such as "Current" can stay undecided: those rows are scored but never used to build or test the models. Columns recorded after the outcome (recoveries, total repaid) are excluded automatically when their names suggest it; check the rest.
+Open **Datasets and uploads** in the sidebar and choose a CSV, Excel or text (`.data`, `.txt`) file with one row per loan or customer and a column that records default. The page shows what is in the file, suggests what each column is (risk factor, ID, outcome, date, sensitive, or do-not-use), and asks which outcome values mean default. Values such as "Current" can stay undecided: those rows are scored but never used to build or test the models. Columns recorded after the outcome (recoveries, total repaid) are excluded automatically when their names suggest it; check the rest.
 
-Press **Load the dataset and run all analyses**. The file goes into its own PostgreSQL table under a key that starts with `u_`, and its results go into their own folder. The UCI reference dataset is never changed. Analyses that need a field the file does not have (for example a trend without a date column) say why they are unavailable instead of guessing.
+Mark columns such as sex or age as *sensitive* to include them in the fairness audit; they are never model inputs. Then load the dataset and run all analyses. The file goes into its own PostgreSQL table under a key that starts with `u_`, and its results go into their own folder. The UCI reference dataset is never changed. Analyses that need a field the file does not have (for example a trend without a date column) say why they are unavailable instead of guessing.
 
 ## Getting started on Windows 11
 
@@ -170,13 +190,14 @@ python -m pytest
 
 Database tests create and drop their own temporary databases, so they never touch your loaded data. If Docker is not running, they are skipped and reported as skipped.
 
-### 7. Open the dashboard
+### 7. Open the web application
 
 ```powershell
-python -m cri app
+python -m cri serve
 ```
 
-Then open <http://localhost:8501>. Stop it with `Ctrl+C`.
+Then open <http://127.0.0.1:8000>. Stop it with `Ctrl+C`. If a dataset still needs analyses, the
+"Run all analyses" button at the top runs them.
 
 ### Everyday commands
 
@@ -196,7 +217,8 @@ Then open <http://localhost:8501>. Stop it with `Ctrl+C`.
 | `python -m cri robustness` | Fairness audit, feature-set comparison and payment-alignment check (never reads Test) |
 | `python -m cri phase3` | `analyse`, `models`, `evaluate`, `explain`, `monitor`, `robustness` |
 | `python -m cri datasets` | List datasets; add `--dataset <key>` to any stage command to run it for an upload |
-| `python -m cri app` | Start the dashboard |
+| `python -m cri serve` | Start the web application at http://127.0.0.1:8000 |
+| `python -m cri app` | Start the older Streamlit dashboard |
 | `python -m pytest` | Run all tests |
 
 ### Troubleshooting
@@ -232,15 +254,18 @@ src/cri/               the Python package
   modeling.py             preprocessing, Logistic Regression, scorecard, LightGBM, calibration, frozen bundle
   evaluation.py           single-use Test evaluation with bootstrap ranges
   explain.py, monitoring.py  scores, reasons, contributions; PSI, stress, early warnings
+  robustness.py           fairness audit, feature-set comparison, payment-alignment sensitivity
+  api/                    FastAPI layer: routes, result shaping, background runs
   pipeline.py             runs the stages in order (command line and Datasets page)
   synthetic.py            synthetic data in the source layout
   db.py, settings.py, logging_setup.py, artefacts.py, errors.py, cli.py
-  ui/                     design tokens, components and page views
-app/main.py               Streamlit entry point and navigation
+  ui/                     Streamlit design system and page views (older interface)
+web/                      React + Vite interface; built output in web/dist (committed)
+app/main.py               Streamlit entry point and navigation (older interface)
 app/static/fonts/         self-hosted Inter font (SIL Open Font License, see OFL.txt)
 app/modules/              one file per page; the page content is in src/cri/ui/views/
 tests/                    unit, integration (PostgreSQL 18) and dashboard tests
-docs/                     progress log and decision record
+docs/                     progress log, decision record, model card, limitations
 ```
 
 Data (`data/`), outputs (`artefacts/`), logs (`logs/`) and `.env` are never committed.
@@ -251,4 +276,8 @@ Yeh, I. (2009). *Default of Credit Card Clients* [Dataset]. UCI Machine Learning
 
 ## Limitations
 
-This is a demonstration of sound credit-model validation, not a production system. It makes no real lending decisions and claims no regulatory compliance. The data covers existing cardholders of one bank in one period, so there are no rejected applicants and no out-of-time validation is possible. Costs are illustrative assumptions. Explanations describe associations, not causes, and the audit of sensitive attributes is not a fairness guarantee.
+This demonstrates sound credit-model validation; it is not a production system. The data covers
+existing cardholders of one bank in one period, so there is no out-of-time test and no rejected
+applicants. Costs are illustrative, explanations show associations rather than causes, and the
+fairness audit is a review aid, not a legal finding. The full list, with what would address each
+point, is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
