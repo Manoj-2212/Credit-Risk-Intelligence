@@ -18,7 +18,8 @@ Commands
   phase3       analyse + models + evaluate + explain + monitor
   datasets     list datasets (built-in and uploaded)
   status       show which pipeline stages have produced output
-  app          start the Streamlit dashboard
+  app          start the Streamlit dashboard (earlier interface)
+  serve        start the web application (API + React interface) on http://127.0.0.1:8000
 """
 
 from __future__ import annotations
@@ -217,6 +218,20 @@ def cmd_app(args, settings) -> int:
                            cwd=settings.root)
 
 
+def cmd_serve(args, settings) -> int:
+    import uvicorn
+
+    if args.host not in ("127.0.0.1", "localhost") and not __import__("os").environ.get("CRI_APP_PASSWORD"):
+        print("Refusing to listen on the network without a password. Set CRI_APP_PASSWORD in .env, "
+              "or leave --host at 127.0.0.1 (this computer only).", file=sys.stderr)
+        return 2
+    if not (settings.root / "web" / "dist" / "index.html").is_file():
+        print("The web interface is not built: run 'npm install' and 'npm run build' in the web folder.")
+    print(f"Credit Risk Intelligence: http://{args.host}:{args.port}  (Ctrl+C to stop)")
+    uvicorn.run("cri.api.app:app", host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m cri", description="Credit Risk Intelligence")
     parser.add_argument("--version", action="version", version=f"cri {__version__}")
@@ -255,6 +270,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("app", help="start the dashboard")
     p.add_argument("streamlit_args", nargs=argparse.REMAINDER)
     p.set_defaults(func=cmd_app)
+    p = sub.add_parser("serve", help="start the web application")
+    p.add_argument("--host", default="127.0.0.1", help="interface to listen on (default: this computer only)")
+    p.add_argument("--port", type=int, default=8000)
+    p.set_defaults(func=cmd_serve)
     return parser
 
 
