@@ -22,6 +22,37 @@ The platform is dataset-agnostic: each dataset is described by a specification f
 | Customer risk explanations (scorecard reasons, TreeSHAP contributions), risk-limit simulator, stress scenarios, data-change (PSI) monitoring, early warnings | Done |
 | Interface: Business Mode (default) and Analyst Mode, 9 business pages and 3 analyst tools | Done |
 
+## The web application (new)
+
+Credit Risk Intelligence now has a React interface over a small FastAPI layer. The Python
+engine, PostgreSQL 18 database, models, tests and leakage controls are unchanged; the API
+only reads their saved results and runs the same pipeline.
+
+```
+python -m cri serve          # http://127.0.0.1:8000
+```
+
+* **Business Mode**: Portfolio, Watchlist, Customer lookup, Alerts, Customer groups, Risk
+  drivers, Risk limit simulator, Reports and exports, Datasets and uploads, Browse data.
+* **Analyst Mode**: Model comparison, Validation and leakage, Monitoring and stress, Factor
+  statistics, Data health, plus the shared analysis pages with technical detail.
+* Light and dark themes (button at the top right).
+* "Run all analyses" button for any dataset; an upload wizard that detects headers and
+  separators, suggests the outcome, and blocks columns that give the outcome away.
+* CSV exports and a printable one-page summary (use the browser's Save as PDF).
+* Listens on this computer only. To use it from another device set `CRI_APP_PASSWORD` in
+  `.env` and run `python -m cri serve --host 0.0.0.0`.
+
+The built interface is committed in `web/dist`, so Node.js is only needed to change it:
+
+```
+cd web
+npm install
+npm run build        # or: npm run dev  (with python -m cri serve running)
+```
+
+The earlier Streamlit dashboard still works with `python -m cri app`.
+
 ## Two ways to use it
 
 * **Business Mode** (default) uses banking language: Loan Portfolio, Customer Groups, Risk Factors, Customer Risk Explanation, Compare Risk Models, Lending Risk Limit, Risk Monitoring, Data Health and Datasets. Headline figures open an explanation of what they mean, why they matter, what the result shows and what to look at next.

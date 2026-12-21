@@ -6,11 +6,24 @@ The single source of continuity between sessions. Update it at the end of every 
 
 | Item | State |
 |---|---|
-| Phase | **Product transformation complete and pushed** (Phase 3 models plus Business/Analyst modes, dataset upload, new pages). Plan: docs/PRODUCT_PLAN.md. Next: Manoj verifies on Windows 11, then remaining Phase 4–5 items (see below) |
+| Phase | **React web application built and pushed** (D34–D37): FastAPI layer over the unchanged engine, React interface with light and dark themes, distinct Business and Analyst screens, upload fixes from the review, exports, optional password. Streamlit app still available. Next: Manoj verifies on Windows 11 (`python -m cri serve`), then fairness audit, model card, S0/S1/S2 comparison, A1 sensitivity |
 | Product name | Credit Risk Intelligence (full title: Credit Risk Intelligence & Predictive Analytics Platform). Python package and command: `cri` |
 | Repository | github.com/Manoj-2212/Credit-Risk-Intelligence (private), branch `main` |
 | Data | Official UCI file downloaded and verified; SHA-256 `30c6be3a…00933` recorded in the dataset specification |
 | Results | Real models trained and tested once on Test (UCI): ROC-AUC LightGBM 0.779 (0.764–0.794), Logistic Regression 0.763 (0.748–0.779), scorecard 0.759 (0.744–0.775); Brier 0.1343 / 0.1377 / 0.1392; risk limit 16.7% |
+
+## React web application outcome (21 December 2026)
+
+* Review of 48145a4 (findings doc shared with Manoj) led to: in-app "Run all analyses", upload
+  reading and outcome-suggestion fixes, a leakage block for near-perfect single factors, held-out
+  headline figures, expected loss separated from the upper bound, CSV exports, a printable report,
+  localhost-only serving with an optional password.
+* `src/cri/api/` (FastAPI): `app.py` routes, `service.py` result shaping, `jobs.py` background runs.
+* `web/` (React 19, Vite 8, Recharts, lucide icons): 15 screens; built output committed in `web/dist`.
+* Tests: 180 passed, 0 skipped (6 new upload-reading tests, 3 API integration tests).
+* Upload checks on real public files after the fixes: German Credit `.data` (space-separated, no
+  header) and the 1/2-coded credit file load with correct suggestions; UCI original `.xls` reads its
+  second header row.
 
 ## Product transformation outcome (21 December 2026)
 

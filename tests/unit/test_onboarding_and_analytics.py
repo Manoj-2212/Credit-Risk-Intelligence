@@ -128,3 +128,58 @@ def test_psi_is_zero_for_identical_and_large_for_shifted():
     shifted = pd.Series(list("aaaaaaad") * 50)
     assert psi(a, shifted) >= 0.25
     assert psi_status(0.05) == "Stable" and psi_status(0.3).startswith("Significant")
+
+
+# --------------------------------------------------------------------------------
+# file layouts found in public credit datasets (review of 2026-12-21)
+
+def test_reads_space_separated_file_without_header():
+    rows = ["A11 6 A34 1169 1", "A12 48 A32 5951 2", "A14 12 A34 2096 1"] * 10
+    frame, info = read_upload("\n".join(rows).encode(), "german.data")
+    assert frame.shape == (30, 5) and info.header_row is None and info.delimiter == "space"
+    assert list(frame.columns)[:2] == ["column_1", "column_2"] and frame.iloc[0, 0] == "A11"
+
+
+def test_second_header_row_is_detected(tmp_path):
+    df = credit_risk_frame(300)
+    top = pd.DataFrame([list(df.columns)], columns=[f"X{i}" for i in range(df.shape[1])])
+    body = df.copy()
+    body.columns = top.columns
+    path = tmp_path / "two_headers.xlsx"
+    pd.concat([top, body]).to_excel(path, index=False)
+    frame, info = read_upload(path.read_bytes(), "two_headers.xlsx")
+    assert info.header_row == 2 and list(frame.columns) == list(df.columns) and len(frame) == 300
+
+
+def test_header_options_can_be_forced():
+    text = b"a,b,c\n1,2,3\n4,5,6\n"
+    frame, info = read_upload(text, "x.csv", header="none")
+    assert info.header_row is None and len(frame) == 3
+
+
+def test_outcome_suggestion_prefers_target_names_over_status_and_past_defaults():
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({"status": rng.choice(["<0", "0-200", ">200", "none"], 400),
+                       "amount": rng.integers(100, 9000, 400),
+                       "default_on_file": rng.choice(["Y", "N"], 400),
+                       "credit_risk": rng.choice([0, 1], 400, p=[0.3, 0.7])})
+    sug = suggest_mapping(df, profile_columns(df))
+    assert sug["outcome"] == "credit_risk"
+    assert sug["roles"]["status"] == "category"
+
+
+def test_bare_codes_suggest_the_rarer_value_as_default():
+    pos, neg = suggest_outcome_values(pd.Series([1] * 70 + [2] * 30))
+    assert pos == ["2"] and neg == ["1"]
+
+
+def test_column_that_gives_away_the_outcome_is_blocked_and_reversed_outcome_warned():
+    df = credit_risk_frame(2500)
+    choice, sug = _choice(df)
+    leak = df[sug["outcome"]].map(lambda v: 1 if str(v) in sug["positive"] else 0) * 1000 + 5
+    df = df.assign(recovered_amount_x=leak)
+    choice.roles["recovered_amount_x"] = "numeric"
+    found = validate_mapping(df, choice)
+    assert any(f.check_id == "map.leak_auc" and f.severity == "error" for f in found)
+    flipped = MappingChoice(**{**choice.__dict__, "positive": choice.negative, "negative": choice.positive})
+    assert any(f.check_id == "map.outcome_reversed" for f in validate_mapping(df, flipped))

@@ -23,3 +23,7 @@ dist/
 .DS_Store
 Thumbs.db
 datasets/user/
+
+# Web interface
+web/node_modules/
+!web/dist/
