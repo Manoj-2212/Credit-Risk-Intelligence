@@ -16,9 +16,10 @@ import pandas as pd
 
 from cri import artefacts
 from cri.datasets import Dataset, list_datasets, load_dataset
+from cri.modeling import risk_band
 from cri.settings import Settings
 
-STAGES = ("ingest", "split", "analysis", "models", "evaluation", "explain", "monitoring")
+STAGES = ("ingest", "split", "analysis", "models", "evaluation", "explain", "monitoring", "robustness")
 BANDS = ("Low", "Moderate", "High", "Very high")
 BAND_RANGE = {"Low": "under 10%", "Moderate": "10% to 20%", "High": "20% to 40%", "Very high": "40% or more"}
 HELD_OUT = ("calibration", "threshold", "test")
@@ -41,6 +42,7 @@ READABLE = {
     "evaluation": {"test_metrics", "risk_bands", "paired_differences", "curves", "reliability"},
     "explain": {"importance"},
     "monitoring": {"psi_partitions", "monthly_behaviour", "stress", "performance", "factor_shocks", "warnings"},
+    "robustness": {"fairness", "comparison", "checks"},
 }
 
 
@@ -132,7 +134,7 @@ class DatasetView:
         k = records(kpis)[0] if kpis is not None and len(kpis) else None
         s = self.scores()
         out: dict = {"observed": k, "scored": None, "bands": [], "band_check": [], "attention": [],
-                     "drivers": [], "test_auc": None}
+                     "drivers": [], "test_auc": None, "pd_hist": []}
         if s is not None:
             held = s[s["partition"].isin(HELD_OUT)]
             limit = (self.frozen() or {}).get("risk_limit")
@@ -160,6 +162,15 @@ class DatasetView:
                                      "held_out_share": clean(len(h) / len(held)) if len(held) else None,
                                      "exposure": clean(a["exposure"].sum()) if "exposure" in a else None,
                                      "mean_pd": clean(a["pd"].mean()) if len(a) else None})
+            edges = np.linspace(0, 1, 21)
+            counts, _ = np.histogram(s["pd"].clip(0, 1), bins=edges)
+            out["pd_hist"] = [{"from": round(float(lo), 4), "to": round(float(hi), 4), "accounts": int(n),
+                               "band": str(risk_band(np.array([(lo + hi) / 2]))[0])}
+                              for lo, hi, n in zip(edges[:-1], edges[1:], counts)]
+        checks = self.frame("robustness/checks.parquet")
+        out["trust"] = None if checks is None else {
+            "checks": int(len(checks)), "passed": int((checks["severity"] == "pass").sum()),
+            "warnings": int((checks["severity"] == "warning").sum())}
         bands = self.frame("evaluation/risk_bands.parquet")
         frozen = self.frozen()
         if bands is not None and frozen:

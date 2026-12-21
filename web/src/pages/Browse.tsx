@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import NeedsRun from "../components/NeedsRun";
-import { BandBadge, Card, Loading, num, PageHead, pct, useApp, useDs } from "../lib";
+import { BandBadge, Card, Loading, SkeletonRows, num, PageHead, pct, useApp, useDs } from "../lib";
 
 function cell(k: string, v: any) {
   if (v === null || v === undefined) return <span className="muted">–</span>;
@@ -44,7 +44,7 @@ export default function Browse() {
             </div>
             <span className="small muted" style={{ marginLeft: "auto" }}>Click a column to sort, a row to open the customer</span>
           </div>
-          {loading ? <Loading /> : (
+          {loading ? <SkeletonRows /> : (
             <div className="table-wrap" style={{ maxHeight: 640 }}>
               <div className="table-wrap"><table className="t">
                 <thead><tr>{data.columns.map((c: any) => (

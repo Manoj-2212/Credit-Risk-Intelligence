@@ -12,7 +12,7 @@ from collections.abc import Callable
 from cri.datasets import Dataset
 from cri.settings import DatabaseSettings, Settings
 
-STEPS = ("split", "analysis", "models", "evaluation", "explain", "monitoring")
+STEPS = ("split", "analysis", "models", "evaluation", "explain", "monitoring", "robustness")
 STEP_LABELS = {
     "split": "Dividing the data into analysis, calibration, limit-check and test groups",
     "analysis": "Analysing customer groups and risk factors",
@@ -20,6 +20,7 @@ STEP_LABELS = {
     "evaluation": "Testing the frozen models once on held-back data",
     "explain": "Scoring every customer and preparing explanations",
     "monitoring": "Checking for changes in customer data and running stress scenarios",
+    "robustness": "Auditing fairness across customer groups and testing key assumptions",
 }
 
 
@@ -42,6 +43,9 @@ def run_step(step: str, settings: Settings, db: DatabaseSettings, ds: Dataset, *
     if step == "monitoring":
         from cri.monitoring import run_monitoring
         return run_monitoring(settings, db, ds, dbname=dbname)
+    if step == "robustness":
+        from cri.robustness import run_robustness
+        return run_robustness(settings, db, ds, dbname=dbname)
     raise ValueError(step)
 
 

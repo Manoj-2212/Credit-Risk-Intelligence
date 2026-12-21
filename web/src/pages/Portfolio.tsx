@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Bell, CircleDollarSign, ShieldAlert, TrendingUp, Users } from "lucide-react";
+import { ArrowRight, Bell, CircleDollarSign, Scale, ShieldAlert, Target, TrendingUp, Users } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import NeedsRun from "../components/NeedsRun";
 import {
-  axis, Badge, BAND_COLOR, BandBadge, Card, ChartTip, ErrorBox, Kpi, Loading, Meter, money, num, PageHead, pct,
+  axis, Badge, BAND_COLOR, BandBadge, Card, ChartTip, ErrorBox, Kpi, Loading, Skeleton, Meter, MiniHist, money, num, PageHead, pct,
   useApp, useDs,
 } from "../lib";
 
@@ -24,29 +24,50 @@ export default function Portfolio() {
 
   return (
     <>
-      <PageHead eyebrow={ds.name} title="Portfolio overview" sub={headline || "How risky is the portfolio, and what needs attention?"}
+      <PageHead eyebrow={ds.name} title="Portfolio overview" sub={s ? "How risky is the portfolio, and what needs attention?" : headline || "How risky is the portfolio, and what needs attention?"}
         actions={<>
           <Link className="btn" to="/reports"><ArrowRight size={15} />Reports</Link>
           <Link className="btn primary" to="/watchlist"><ShieldAlert size={15} />Open watchlist</Link>
         </>} />
       <ErrorBox error={error} />
-      {loading && !p ? <Loading /> : (
+      {loading && !p ? <Skeleton rows={2} kpis /> : (
         <>
           {!s && <NeedsRun stages={["explain"]} what="the portfolio risk view" />}
           {s && (
-            <div className="grid g-4">
-              <Kpi hero label="Expected default rate" value={pct(s.held_out.expected_default_rate)}
-                foot={<>Predicted for {num(s.held_out.accounts)} {ent} the models never trained on</>} />
+            <div className="hero-banner">
+              <div className="hb-main">
+                <div className="hb-eyebrow">Expected default rate · {num(s.held_out.accounts)} {ent} the models never trained on</div>
+                <div className="hb-value num">{pct(s.held_out.expected_default_rate)}</div>
+                <div className="hb-sub">{headline}</div>
+                <div className="hb-chips">
+                  {p.test_auc && <span className="hb-chip"><Target size={13} />Test AUC {p.test_auc.value.toFixed(3)}</span>}
+                  <span className="hb-chip"><ShieldAlert size={13} />Risk limit {pct(s.risk_limit)}</span>
+                  {p.trust && <Link to="/trust" className="hb-chip"><Scale size={13} />{p.trust.warnings ? `${p.trust.warnings} trust check(s) to review` : `${p.trust.passed} of ${p.trust.checks} trust checks passed`}</Link>}
+                </div>
+              </div>
+              {p.pd_hist?.length > 0 && (
+                <div className="hb-chart">
+                  <div className="hb-eyebrow">Spread of predicted risk, all {ent}</div>
+                  <MiniHist bins={p.pd_hist} limit={s.risk_limit} height={96} />
+                  <div className="hb-axis"><span>0%</span><span>dashed line: risk limit</span><span>100%</span></div>
+                </div>
+              )}
+            </div>
+          )}
+          {s && (
+            <div className="grid g-4 mt">
               <Kpi label={<><ShieldAlert size={14} />Above the risk limit</>} value={num(s.all.flagged)}
                 tone="var(--band-veryhigh)"
-                foot={<><Badge tone="bad">{pct(s.all.flagged_share)}</Badge> of all {ent} · limit {pct(s.risk_limit)}</>} />
+                foot={<><Badge tone="bad">{pct(s.all.flagged_share)}</Badge> of all {ent}</>} />
               <Kpi label={<><CircleDollarSign size={14} />Expected loss on current balances</>}
                 value={s.all.balance_at_risk !== null ? money(s.all.balance_at_risk, cur) : "Not available"}
                 tone="var(--band-high)"
                 foot={s.all.balance_at_risk !== null ? "Chance of default × balance owed today"
                   : "The data has no outstanding-balance field"} />
               <Kpi label={<><Users size={14} />Total credit granted</>} value={money(s.all.exposure, cur)} tone="var(--accent)"
-                foot={<>Worst case if every limit were fully drawn: {money(s.all.limit_at_risk, cur)} at risk</>} />
+                foot={<>If every limit were fully drawn: {money(s.all.limit_at_risk, cur)} at risk</>} />
+              <Kpi label={<><TrendingUp size={14} />Expected defaults</>} value={num(s.all.expected_defaults)} tone="var(--band-moderate)"
+                foot={<>Sum of predicted chances across all {ent}</>} />
             </div>
           )}
 

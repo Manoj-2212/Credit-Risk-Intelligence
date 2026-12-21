@@ -160,7 +160,7 @@ On the real file this prints `Train partition: 18,000 accounts, default rate 22.
 python -m cri phase3
 ```
 
-`phase3` runs the risk-factor analysis, trains the three models, evaluates them once on the held-back Test partition, scores every account and runs monitoring. It takes about a minute. On the real file it should report primary model LightGBM, risk limit 16.7%, and Test ROC-AUC LightGBM 0.779 (0.764 to 0.794), Logistic Regression 0.763, scorecard 0.759. If your figures differ, tell me. (The bundle's SHA-256 is printed too; it proves the saved models were not changed later, but it can differ between operating systems.)
+`phase3` runs the risk-factor analysis, trains the three models, evaluates them once on the held-back Test partition, scores every account, runs monitoring, then the fairness and robustness checks. It takes about two minutes. On the real file it should report primary model LightGBM, risk limit 16.7%, and Test ROC-AUC LightGBM 0.779 (0.764 to 0.794), Logistic Regression 0.763, scorecard 0.759. If your figures differ, tell me. (The bundle's SHA-256 is printed too; it proves the saved models were not changed later, but it can differ between operating systems.)
 
 ### 6. Run the tests
 
@@ -193,7 +193,8 @@ Then open <http://localhost:8501>. Stop it with `Ctrl+C`.
 | `python -m cri models` | Train and freeze the three models (a new run allows a new Test evaluation) |
 | `python -m cri evaluate` | Evaluate the frozen models once on Test |
 | `python -m cri explain` / `monitor` | Score every account / run monitoring and stress scenarios |
-| `python -m cri phase3` | `analyse`, `models`, `evaluate`, `explain`, `monitor` |
+| `python -m cri robustness` | Fairness audit, feature-set comparison and payment-alignment check (never reads Test) |
+| `python -m cri phase3` | `analyse`, `models`, `evaluate`, `explain`, `monitor`, `robustness` |
 | `python -m cri datasets` | List datasets; add `--dataset <key>` to any stage command to run it for an upload |
 | `python -m cri app` | Start the dashboard |
 | `python -m pytest` | Run all tests |

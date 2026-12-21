@@ -6,11 +6,26 @@ The single source of continuity between sessions. Update it at the end of every 
 
 | Item | State |
 |---|---|
-| Phase | **React web application built and pushed** (D34–D37): FastAPI layer over the unchanged engine, React interface with light and dark themes, distinct Business and Analyst screens, upload fixes from the review, exports, optional password. Streamlit app still available. Next: Manoj verifies on Windows 11 (`python -m cri serve`), then fairness audit, model card, S0/S1/S2 comparison, A1 sensitivity |
+| Phase | **Phase 5 complete** (D38–D42): fairness audit, feature-set comparison, A1 payment-alignment sensitivity, two new pages, interface upgrade. Next: Phase 6 (model card, limitations, final README) and Manoj's check on Windows 11 |
 | Product name | Credit Risk Intelligence (full title: Credit Risk Intelligence & Predictive Analytics Platform). Python package and command: `cri` |
 | Repository | github.com/Manoj-2212/Credit-Risk-Intelligence (private), branch `main` |
 | Data | Official UCI file downloaded and verified; SHA-256 `30c6be3a…00933` recorded in the dataset specification |
 | Results | Real models trained and tested once on Test (UCI): ROC-AUC LightGBM 0.779 (0.764–0.794), Logistic Regression 0.763 (0.748–0.779), scorecard 0.759 (0.744–0.775); Brier 0.1343 / 0.1377 / 0.1392; risk limit 16.7% |
+
+## Phase 5 outcome (21 December 2026)
+
+* New stage `robustness` (`src/cri/robustness.py`, `python -m cri robustness`), part of `phase3` and
+  "Run all analyses". Reads Train, Calibration and Limit check; never Test.
+* Fairness (UCI, 6,000 held-back accounts): every judged group within the guidelines. Sex: flagged
+  41.0% of women vs 44.9% of men, not-flagged ratio 0.93, defaults caught 74.2% vs 73.5%. Age 60+
+  (68 accounts) is too small to judge and is under-predicted (26.5% vs 38.2% actual).
+* Feature sets: best cross-validated AUC 0.789 with all 29 factors vs 0.629 with the 5 profile
+  factors. S2 does not apply to UCI.
+* A1: rebuilding the payment features with same-month alignment changes 5 features and CV AUC by at
+  most 0.0007.
+* Interface: Portfolio hero banner, customer risk dial, Ctrl+K search, skeletons, collapsible sidebar,
+  "Trust and fairness" (Business) and "Fairness and robustness" (Analyst) pages.
+* Tests: 182 passed, 0 skipped (new: fairness rules unit test, robustness integration test).
 
 ## React web application outcome (21 December 2026)
 
@@ -153,4 +168,5 @@ Everything not listed above is unchanged from v3.
 - 2026-12-20: Built and tested Phase 1; verified the real UCI file.
 - 2026-12-20: Renamed the product to Credit Risk Intelligence (package `cri`, decision D17), re-ran the real-data pipeline (identical split hash) and all 62 tests, pushed to Manoj-2212/Credit-Risk-Intelligence.
 - 2026-12-20: Manoj verified Phase 1 on Windows 11 (62 tests, matching split). Built Phase 2 (features, partition guard, Train-only EDA, leakage tests, D18–D24) and the interface redesign (D25); 85 tests passing; pushed.
+- 2026-12-21: React + FastAPI interface (D34–D37), then Phase 5 (fairness, feature sets, A1) and the interface upgrade (D38–D42); 182 tests passing; pushed.
 - 2026-12-21: Product transformation (Manoj's request): plan in docs/PRODUCT_PLAN.md, then built uploads, analysis, three models, explanations, monitoring and the two-mode interface; 171 tests passing; pushed.

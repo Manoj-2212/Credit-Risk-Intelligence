@@ -183,3 +183,27 @@ def test_column_that_gives_away_the_outcome_is_blocked_and_reversed_outcome_warn
     assert any(f.check_id == "map.leak_auc" and f.severity == "error" for f in found)
     flipped = MappingChoice(**{**choice.__dict__, "positive": choice.negative, "negative": choice.positive})
     assert any(f.check_id == "map.outcome_reversed" for f in validate_mapping(df, flipped))
+
+
+# ---------------------------------------------------------------- Phase 5: fairness rules
+
+def test_fairness_table_rules():
+    import numpy as np
+
+    from cri.robustness import _age_band, _group_order, fairness_table
+
+    rng = np.random.default_rng(0)
+    n = 4000
+    groups = pd.DataFrame({"entity_id": np.arange(n), "g": np.where(np.arange(n) < 3000, "A", "B")})
+    groups.loc[3950:, "g"] = "C"                      # 50 rows: too few to judge
+    p = np.where(groups["g"] == "B", 0.9, 0.1)        # B is flagged far more often
+    frame = pd.DataFrame({"entity_id": np.arange(n), "target": (rng.random(n) < p).astype(int)})  # well calibrated
+    out = fairness_table(frame, groups, {"g": "Group"}, p, limit=0.5).set_index("group")
+    assert out.loc["A", "reference_group"] == "A" and out.loc["A", "status"] == "Within guideline"
+    assert out.loc["B", "status"] == "Review" and out.loc["B", "not_flagged_ratio"] < 0.8
+    assert out.loc["C", "status"] == "Too few to judge"
+    assert out.loc["B", "flagged_share"] == 1.0 and out.loc["A", "flagged_share"] == 0.0
+
+    bands = _age_band(pd.Series([19, 25, 34, 70, None]))
+    assert list(bands[:4]) == ["under 25", "25-34", "25-34", "65+"] and bands[4] is None
+    assert sorted(["40-49", "under 21", "60+", "21-29"], key=_group_order) == ["under 21", "21-29", "40-49", "60+"]

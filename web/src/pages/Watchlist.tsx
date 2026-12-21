@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import NeedsRun from "../components/NeedsRun";
-import { BAND_COLOR, BandBadge, Card, Empty, Loading, Meter, money, num, PageHead, PARTITION_NAME, pct, useApp, useDs } from "../lib";
+import { BAND_COLOR, BandBadge, Card, Empty, Loading, SkeletonRows, Meter, money, num, PageHead, PARTITION_NAME, pct, useApp, useDs } from "../lib";
 
 const BANDS = ["All", "Very high", "High", "Moderate", "Low"];
 
@@ -56,7 +56,7 @@ export default function Watchlist() {
               <input className="input" placeholder={`Find ${ds.entity} ID`} value={q} onChange={(e) => setQ(e.target.value)} style={{ paddingLeft: 32, width: 200 }} />
             </div>
           </div>
-          {loading && !data ? <Loading /> : !data?.rows?.length ? <Empty title="No matches">Try a different filter.</Empty> : (
+          {loading && !data ? <SkeletonRows /> : !data?.rows?.length ? <Empty title="No matches">Try a different filter.</Empty> : (
             <div className="table-wrap">
               <div className="table-wrap"><table className="t">
                 <thead><tr>

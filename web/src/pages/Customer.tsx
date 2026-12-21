@@ -4,7 +4,7 @@ import { ArrowDownRight, ArrowUpRight, Search } from "lucide-react";
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import NeedsRun from "../components/NeedsRun";
 import {
-  axis, Badge, BAND_COLOR, BandBadge, Card, ChartTip, dec, Empty, ErrorBox, Loading, Meter, MODEL_COLOR, modelName,
+  axis, Badge, BAND_COLOR, BandBadge, Card, ChartTip, dec, Empty, ErrorBox, Loading, InlineLoading, Meter, RiskGauge, MODEL_COLOR, modelName,
   money, num, PageHead, PARTITION_NAME, pct, useApp, useDs,
 } from "../lib";
 
@@ -64,7 +64,7 @@ export default function Customer() {
                 </Link>
               ))}
             </div>
-          ) : <Loading />}
+          ) : <InlineLoading />}
         </Card>
       )}
       {id && loading && <Loading />}
@@ -72,14 +72,14 @@ export default function Customer() {
         <>
           <div className="grid g-3">
             <div className="card">
-              <div className="small muted strong">Chance of default</div>
-              <div className="row" style={{ alignItems: "flex-end", marginTop: 8 }}>
-                <span className="gauge-num num" style={{ color: BAND_COLOR[c.band] }}>{pct(c.pd, 0)}</span>
-                <span style={{ marginLeft: "auto" }}><BandBadge band={c.band} /></span>
-              </div>
-              <div style={{ marginTop: 14 }}><Meter value={c.pd} color={BAND_COLOR[c.band]} /></div>
-              <div className="row small muted" style={{ marginTop: 6 }}>
-                <span>0%</span><span style={{ marginLeft: "auto" }}>risk limit {pct(c.risk_limit)}</span><span style={{ marginLeft: "auto" }}>100%</span>
+              <div className="row"><span className="small muted strong">Chance of default</span>
+                <span style={{ marginLeft: "auto" }}><BandBadge band={c.band} /></span></div>
+              <div className="gauge-box">
+                <RiskGauge value={c.pd} limit={c.risk_limit} band={c.band} />
+                <div className="gauge-read">
+                  <span className="gauge-num num" style={{ color: BAND_COLOR[c.band] }}>{pct(c.pd, 1)}</span>
+                  <span className="small muted">risk limit {pct(c.risk_limit)} (tick on the dial)</span>
+                </div>
               </div>
               <div className={`callout ${c.flagged ? "bad" : "accent"}`} style={{ marginTop: 16, padding: 12 }}>
                 <div>

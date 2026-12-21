@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity, AlertTriangle, BarChart3, Bell, Boxes, CheckCircle2, Database, FileText, FlaskConical, Gauge,
-  LayoutDashboard, ListChecks, Loader2, Moon, Play, Search, ShieldCheck, SlidersHorizontal, Sun, Table2,
-  TrendingUp, Upload, Users,
+  LayoutDashboard, ListChecks, Loader2, Moon, PanelLeftClose, PanelLeftOpen, Play, Scale, Search, ShieldCheck,
+  SlidersHorizontal, Sun, Table2, TrendingUp, Upload, User, Users,
 } from "lucide-react";
 import { api, AppProvider, useApp, type Mode } from "./lib";
 import Portfolio from "./pages/Portfolio";
@@ -21,6 +21,8 @@ import Validation from "./pages/Validation";
 import Statistics from "./pages/Statistics";
 import DataHealth from "./pages/DataHealth";
 import Monitoring from "./pages/Monitoring";
+import Fairness from "./pages/Fairness";
+import Trust from "./pages/Trust";
 
 type NavItem = { to: string; label: string; icon: ReactNode };
 const NAV: Record<Mode, { group: string; items: NavItem[] }[]> = {
@@ -35,6 +37,7 @@ const NAV: Record<Mode, { group: string; items: NavItem[] }[]> = {
       { to: "/groups", label: "Customer groups", icon: <Users size={17} /> },
       { to: "/drivers", label: "Risk drivers", icon: <TrendingUp size={17} /> },
       { to: "/simulator", label: "Risk limit simulator", icon: <SlidersHorizontal size={17} /> },
+      { to: "/trust", label: "Trust and fairness", icon: <Scale size={17} /> },
     ] },
     { group: "Data", items: [
       { to: "/reports", label: "Reports and exports", icon: <FileText size={17} /> },
@@ -47,6 +50,7 @@ const NAV: Record<Mode, { group: string; items: NavItem[] }[]> = {
       { to: "/analyst/models", label: "Model comparison", icon: <BarChart3 size={17} /> },
       { to: "/analyst/validation", label: "Validation and leakage", icon: <ShieldCheck size={17} /> },
       { to: "/analyst/monitoring", label: "Monitoring and stress", icon: <Activity size={17} /> },
+      { to: "/analyst/fairness", label: "Fairness and robustness", icon: <Scale size={17} /> },
     ] },
     { group: "Analysis", items: [
       { to: "/analyst/statistics", label: "Factor statistics", icon: <FlaskConical size={17} /> },
@@ -64,7 +68,7 @@ const NAV: Record<Mode, { group: string; items: NavItem[] }[]> = {
   ],
 };
 
-function Sidebar() {
+function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const { mode, setMode, ds } = useApp();
   const navigate = useNavigate();
   const switchMode = (m: Mode) => {
@@ -75,27 +79,94 @@ function Sidebar() {
     <aside className="side">
       <div className="brand">
         <div className="brand-mark"><Boxes size={18} /></div>
-        <div><div className="brand-name">Credit Risk Intelligence</div><div className="brand-sub">Predictive analytics platform</div></div>
+        {!collapsed && <div><div className="brand-name">Credit Risk Intelligence</div><div className="brand-sub">Predictive analytics platform</div></div>}
       </div>
-      <div className="mode-switch" role="tablist" aria-label="Mode">
-        <button className={mode === "business" ? "on" : ""} onClick={() => switchMode("business")}>Business</button>
-        <button className={mode === "analyst" ? "on" : ""} onClick={() => switchMode("analyst")}>Analyst</button>
-      </div>
+      {collapsed ? (
+        <button className="mode-mini" title={`Switch to ${mode === "business" ? "Analyst" : "Business"} mode`}
+          onClick={() => switchMode(mode === "business" ? "analyst" : "business")}>{mode === "business" ? "B" : "A"}</button>
+      ) : (
+        <div className="mode-switch" role="tablist" aria-label="Mode">
+          <button className={mode === "business" ? "on" : ""} onClick={() => switchMode("business")}>Business</button>
+          <button className={mode === "analyst" ? "on" : ""} onClick={() => switchMode("analyst")}>Analyst</button>
+        </div>
+      )}
       <nav className="nav">
         {NAV[mode].map((g) => (
           <div key={g.group}>
-            <div className="nav-group">{g.group}</div>
-            {g.items.map((i) => <NavLink key={i.to} to={i.to}>{i.icon}{i.label}</NavLink>)}
+            {collapsed ? <div className="nav-sep" /> : <div className="nav-group">{g.group}</div>}
+            {g.items.map((i) => <NavLink key={i.to} to={i.to} title={collapsed ? i.label : undefined}>{i.icon}{!collapsed && i.label}</NavLink>)}
           </div>
         ))}
       </nav>
       <div className="side-foot">
-        {mode === "business"
-          ? <>Plain-language answers and actions for credit managers.</>
-          : <>Evidence behind every number: validation, statistics and model checks.</>}
-        {ds?.model && <div style={{ marginTop: 8 }}>Model <b>{ds.model.sha256.slice(0, 10)}…</b></div>}
+        {!collapsed && <div className="foot-text">{mode === "business"
+          ? "Plain-language answers and actions for credit managers."
+          : "Evidence behind every number: validation, statistics and model checks."}
+          {ds?.model && <div style={{ marginTop: 8 }}>Model <b>{ds.model.sha256.slice(0, 10)}…</b></div>}</div>}
+        <button className="collapse-btn" onClick={onToggle} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+          {collapsed ? <PanelLeftOpen size={16} /> : <><PanelLeftClose size={16} />Collapse</>}
+        </button>
       </div>
     </aside>
+  );
+}
+
+type Cmd = { label: string; hint: string; to: string; icon: ReactNode; mode?: Mode };
+
+function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { ds, setMode, datasets, setKey } = useApp();
+  const navigate = useNavigate();
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (open) { setQ(""); setSel(0); setTimeout(() => input.current?.focus(), 0); } }, [open]);
+  const items = useMemo<Cmd[]>(() => {
+    const out: Cmd[] = [];
+    const t = q.trim();
+    if (/^\d+$/.test(t)) out.push({ label: `Open ${ds?.entity || "customer"} #${t}`, hint: "Customer", to: `/customer/${t}`, icon: <User size={16} /> });
+    const seen = new Set<string>();
+    (["business", "analyst"] as Mode[]).forEach((m) => NAV[m].forEach((g) => g.items.forEach((i) => {
+      if (seen.has(i.to)) return;
+      seen.add(i.to);
+      out.push({ label: i.label, hint: m === "business" ? `Business · ${g.group}` : `Analyst · ${g.group}`, to: i.to, icon: i.icon,
+        mode: i.to.startsWith("/analyst") ? "analyst" : m === "business" ? "business" : undefined });
+    })));
+    datasets.forEach((d) => out.push({ label: `Switch to ${d.name}`, hint: "Dataset", to: `dataset:${d.key}`, icon: <Database size={16} /> }));
+    const words = t.toLowerCase().split(/\s+/).filter(Boolean);
+    return out.filter((c) => /^\d+$/.test(t) ? c.to.startsWith("/customer/") || words.every((w) => c.label.toLowerCase().includes(w))
+      : words.every((w) => (c.label + " " + c.hint).toLowerCase().includes(w))).slice(0, 9);
+  }, [q, ds, datasets]);
+  if (!open) return null;
+  const go = (c: Cmd) => {
+    if (c.to.startsWith("dataset:")) setKey(c.to.slice(8));
+    else { if (c.mode) setMode(c.mode); navigate(c.to); }
+    onClose();
+  };
+  return (
+    <div className="palette-back" onMouseDown={onClose}>
+      <div className="palette" role="dialog" aria-label="Quick search" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="palette-in">
+          <Search size={17} className="muted" />
+          <input ref={input} value={q} placeholder={`Search pages, datasets, or type a ${ds?.entity || "customer"} ID…`}
+            onChange={(e) => { setQ(e.target.value); setSel(0); }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") onClose();
+              else if (e.key === "ArrowDown") { e.preventDefault(); setSel((x) => Math.min(x + 1, items.length - 1)); }
+              else if (e.key === "ArrowUp") { e.preventDefault(); setSel((x) => Math.max(x - 1, 0)); }
+              else if (e.key === "Enter" && items[sel]) go(items[sel]);
+            }} />
+          <kbd>Esc</kbd>
+        </div>
+        <ul className="palette-list">
+          {items.map((c, i) => (
+            <li key={c.to} className={i === sel ? "on" : ""} onMouseEnter={() => setSel(i)} onClick={() => go(c)}>
+              <span className="pi">{c.icon}</span><span className="strong">{c.label}</span><span className="small muted" style={{ marginLeft: "auto" }}>{c.hint}</span>
+            </li>
+          ))}
+          {!items.length && <li className="muted">No matches</li>}
+        </ul>
+      </div>
+    </div>
   );
 }
 
@@ -129,8 +200,9 @@ function ModelChip() {
   );
 }
 
-function Topbar() {
+function Topbar({ onSearch }: { onSearch: () => void }) {
   const { datasets, key, setKey, theme, setTheme } = useApp();
+  const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
   return (
     <header className="topbar">
       <Database size={16} className="muted" />
@@ -140,6 +212,9 @@ function Topbar() {
       <RunStatus />
       <div className="spacer" />
       <ModelChip />
+      <button className="search-btn" onClick={onSearch} aria-label="Quick search">
+        <Search size={15} /><span>Search</span><kbd>{mac ? "⌘" : "Ctrl"} K</kbd>
+      </button>
       <button className="btn icon-btn" title={theme === "dark" ? "Light theme" : "Dark theme"} aria-label="Toggle theme"
         onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
         {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
@@ -167,11 +242,22 @@ function ScrollTop() {
 
 function Shell() {
   const { mode } = useApp();
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("cri.side") === "collapsed");
+  const [palette, setPalette] = useState(false);
+  const toggle = () => setCollapsed((c) => { localStorage.setItem("cri.side", c ? "open" : "collapsed"); return !c; });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return (
-    <div className="shell">
-      <Sidebar />
+    <div className={`shell ${collapsed ? "collapsed" : ""}`}>
+      <Sidebar collapsed={collapsed} onToggle={toggle} />
+      <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <div className="main">
-        <Topbar />
+        <Topbar onSearch={() => setPalette(true)} />
         <main className="content">
           <ScrollTop />
           <JobBanner />
@@ -193,6 +279,8 @@ function Shell() {
             <Route path="/analyst/statistics" element={<Statistics />} />
             <Route path="/analyst/data-health" element={<DataHealth />} />
             <Route path="/analyst/monitoring" element={<Monitoring />} />
+            <Route path="/analyst/fairness" element={<Fairness />} />
+            <Route path="/trust" element={<Trust />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

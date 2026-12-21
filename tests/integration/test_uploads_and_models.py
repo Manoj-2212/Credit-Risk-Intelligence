@@ -135,7 +135,7 @@ def test_full_pipeline_and_single_use_test(iso_settings, db_settings, test_db):
     results = run_all(iso_settings, db_settings, ds, dbname=test_db)
     base = iso_settings.dataset_artefacts(ds.key)
     stages = artefacts.read_manifest(base)["stages"]
-    for stage in ("split", "analysis", "models", "evaluation", "explain", "monitoring"):
+    for stage in ("split", "analysis", "models", "evaluation", "explain", "monitoring", "robustness"):
         assert stage in stages
     assert stages["models"]["partitions_read"] == ["train", "calibration", "threshold"]
     m = results["evaluation"]["metrics"].set_index(["model", "metric"])["value"]
