@@ -142,7 +142,7 @@ export default function Customer() {
             </Card>
             <Card title="Customer details" sub="The values the models used" flush>
               <div className="table-wrap" style={{ maxHeight: 420, overflowY: "auto" }}>
-                <table className="t">
+                <div className="table-wrap"><table className="t">
                   <tbody>
                     {c.factors.map((f: any) => (
                       <tr key={f.feature}>
@@ -153,7 +153,7 @@ export default function Customer() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               </div>
             </Card>
           </div>

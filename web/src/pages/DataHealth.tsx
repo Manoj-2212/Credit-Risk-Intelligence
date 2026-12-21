@@ -30,7 +30,7 @@ export default function DataHealth() {
             <Kpi label="Load reconciliation" value={recRows.length ? `${matched}/${recRows.length}` : "–"} tone="var(--accent)" foot="File totals matched in PostgreSQL" />
           </div>
           <Card className="mt" title="Findings" flush>
-            <table className="t">
+            <div className="table-wrap"><table className="t">
               <thead><tr><th>Result</th><th>Check</th><th>Column</th><th className="r">Rows affected</th><th>Detail and treatment</th></tr></thead>
               <tbody>{rows.slice().sort((a: any, b: any) => order.indexOf(a.severity) - order.indexOf(b.severity)).map((r: any) => {
                 const [tone, Icon, word] = SEV[r.severity] || SEV.info;
@@ -39,18 +39,18 @@ export default function DataHealth() {
                   <td className="r num small">{r.affected_rows ? `${num(r.affected_rows)} (${pct(r.share)})` : "–"}</td>
                   <td className="small">{r.detail}{r.treatment && <div className="muted">{r.treatment}</div>}</td></tr>);
               })}</tbody>
-            </table>
+            </table></div>
           </Card>
           {prof.data?.available && (
             <Card className="mt" title="Columns as loaded" flush>
               <div className="table-wrap">
-                <table className="t">
+                <div className="table-wrap"><table className="t">
                   <thead><tr><th>Column</th><th>Source</th><th>Role</th><th>Type</th><th className="r">Missing</th><th className="r">Distinct</th><th className="r">Min</th><th className="r">Median</th><th className="r">Max</th><th className="r">Undocumented codes</th></tr></thead>
                   <tbody>{prof.data.rows.map((r: any) => (
                     <tr key={r.column}><td className="small strong">{r.column}</td><td className="small muted">{r.source_column}</td><td className="small">{r.role}</td><td className="small">{r.type}</td>
                       <td className="r num small">{pct(r.missing_share)}</td><td className="r num small">{num(r.distinct)}</td><td className="r num small">{num(r.min)}</td>
                       <td className="r num small">{num(r.median)}</td><td className="r num small">{num(r.max)}</td><td className="r num small">{r.undocumented ? `${num(r.undocumented)} (${pct(r.undocumented_share)})` : "–"}</td></tr>))}</tbody>
-                </table>
+                </table></div>
               </div>
             </Card>
           )}

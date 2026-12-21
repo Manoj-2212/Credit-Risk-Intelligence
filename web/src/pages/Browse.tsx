@@ -46,7 +46,7 @@ export default function Browse() {
           </div>
           {loading ? <Loading /> : (
             <div className="table-wrap" style={{ maxHeight: 640 }}>
-              <table className="t">
+              <div className="table-wrap"><table className="t">
                 <thead><tr>{data.columns.map((c: any) => (
                   <th key={c.key} className="sortable" onClick={() => { if (sort === c.key) setDesc(!desc); else { setSort(c.key); setDesc(false); } }}>
                     {c.label}{sort === c.key ? (desc ? " ↓" : " ↑") : ""}</th>))}</tr></thead>
@@ -57,7 +57,7 @@ export default function Browse() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           )}
           <div className="pager">

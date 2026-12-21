@@ -58,7 +58,7 @@ export default function Watchlist() {
           </div>
           {loading && !data ? <Loading /> : !data?.rows?.length ? <Empty title="No matches">Try a different filter.</Empty> : (
             <div className="table-wrap">
-              <table className="t">
+              <div className="table-wrap"><table className="t">
                 <thead><tr>
                   <th>{ds.entity} ID</th>{th("pd", "Chance of default")}<th>Risk band</th>
                   <th>Main reasons</th>{th("exposure", "Credit", true)}{th("amount_at_risk", "Limit × chance", true)}
@@ -80,7 +80,7 @@ export default function Watchlist() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           )}
           {data && (

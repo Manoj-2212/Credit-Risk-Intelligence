@@ -65,7 +65,7 @@ export default function Groups() {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <table className="t mt">
+            <div className="table-wrap mt"><table className="t">
               <thead><tr><th>Group</th><th className="r">{ds.entity_plural}</th><th className="r">Share</th><th className="r">Default rate</th>{mode === "analyst" && <th className="r">95% range</th>}<th>Compared with average</th></tr></thead>
               <tbody>
                 {rows.map((r: any) => { const [t, w] = compareTone(r, avg); return (
@@ -75,7 +75,7 @@ export default function Groups() {
                     {mode === "analyst" && <td className="r num small muted">{pct(r.ci_low)} – {pct(r.ci_high)}</td>}
                     <td><Badge tone={t}>{w}</Badge></td></tr>); })}
               </tbody>
-            </table>
+            </table></div>
           </Card>
         </div>
       )}

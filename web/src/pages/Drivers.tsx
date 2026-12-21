@@ -29,18 +29,18 @@ export default function Drivers() {
         <div className="grid g-12">
           <Card title="All factors" sub={`${rows.length} factors, ranked`} flush>
             <div style={{ maxHeight: 640, overflowY: "auto" }}>
-              <table className="t">
+              <div className="table-wrap"><table className="t">
                 <tbody>
                   {rows.map((r: any) => (
                     <tr key={r.feature} className="clickable" onClick={() => setSel(r.feature)} style={sel === r.feature ? { background: "var(--accent-soft)" } : undefined}>
                       <td style={{ width: 30 }} className="muted num">{r.rank}</td>
                       <td><div className="strong small">{r.label}</div>
-                        <div style={{ marginTop: 5, width: 140 }}><Meter value={r.information_value} max={maxIv} /></div></td>
+                        <div style={{ marginTop: 5, maxWidth: 160 }}><Meter value={r.information_value} max={maxIv} /></div></td>
                       <td className="r">{analyst ? <span className="num small">IV {dec(r.information_value, 2)}</span> : <Badge tone={STRENGTH_TONE[r.strength]}>{r.strength}</Badge>}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           </Card>
           {f && (

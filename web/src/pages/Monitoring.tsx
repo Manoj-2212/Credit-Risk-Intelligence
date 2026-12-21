@@ -58,32 +58,32 @@ export default function Monitoring() {
             </Card>
           </div>
           <Card className="mt" title="Scenario results" flush>
-            <table className="t">
+            <div className="table-wrap"><table className="t">
               <thead><tr><th>Scenario</th><th className="r">Expected defaults</th><th className="r">Expected rate</th><th className="r">Over risk limit</th><th className="r">Limit × chance</th></tr></thead>
               <tbody>{(stress.data?.rows || []).map((r: any) => (
                 <tr key={r.scenario}><td className="strong">{r.scenario}</td><td className="r num">{num(r.expected_defaults)}</td><td className="r num">{pct(r.expected_default_rate)}</td>
                   <td className="r num">{num(r.accounts_over_limit)} ({pct(r.share_over_limit, 0)})</td><td className="r num">{money(r.amount_at_risk, ds.currency)}</td></tr>))}</tbody>
-            </table>
+            </table></div>
           </Card>
           <div className="grid g-2 mt">
             <Card title="Customer stability" sub="Population stability index per factor vs the analysis sample: under 0.10 stable, 0.10–0.25 moderate, 0.25+ significant" flush>
               <div style={{ maxHeight: 380, overflowY: "auto" }}>
-                <table className="t">
+                <div className="table-wrap"><table className="t">
                   <thead><tr><th>Factor</th><th>Largest shift in</th><th className="r">Index</th><th>Status</th></tr></thead>
                   <tbody>{[...worst.values()].map((r: any) => (
                     <tr key={r.feature}><td className="small strong">{r.label}</td><td className="small muted">{PARTITION_NAME[r.compared] || r.compared}</td>
                       <td className="r num small">{dec(r.psi, 3)}</td><td><Badge tone={tone(r.status)}>{r.status}</Badge></td></tr>))}</tbody>
-                </table>
+                </table></div>
               </div>
             </Card>
             <Card title="If key factors worsen" sub="Each factor shifted for every customer, everything else unchanged" flush>
-              <table className="t">
+              <div className="table-wrap"><table className="t">
                 <thead><tr><th>Change</th><th className="r">Mean chance</th><th className="r">Over limit</th></tr></thead>
                 <tbody>{(shocks.data?.rows || []).map((r: any) => (
                   <tr key={r.feature}><td className="small"><div className="strong">{r.label}</div><div className="muted">{r.change}</div></td>
                     <td className="r num small">{pct(r.baseline_mean_pd)} → <b>{pct(r.shocked_mean_pd)}</b></td>
                     <td className="r num small">{num(r.baseline_over_limit)} → <b>{num(r.shocked_over_limit)}</b></td></tr>))}</tbody>
-              </table>
+              </table></div>
             </Card>
           </div>
           {monthly.data?.rows?.length > 0 && (

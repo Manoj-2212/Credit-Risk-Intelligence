@@ -39,28 +39,28 @@ export default function Statistics() {
         <>
           <Card title="All factors" flush>
             <div className="table-wrap">
-              <table className="t">
+              <div className="table-wrap"><table className="t">
                 <thead><tr>{COLS.map(([k, l]) => <th key={k} className="sortable" onClick={() => { if (sort === k) setDesc(!desc); else { setSort(k); setDesc(k !== "rank" && k !== "label"); } }}>{l}{sort === k ? (desc ? " ↓" : " ↑") : ""}</th>)}<th>Strength</th></tr></thead>
                 <tbody>{rows.map((r: any) => <tr key={r.feature}>{COLS.map(([k, , fmt]) => <td key={k} className={`small ${k === "label" ? "strong" : "num"}`}>{fmt(r)}</td>)}<td><Badge>{r.strength}</Badge></td></tr>)}</tbody>
-              </table>
+              </table></div>
             </div>
           </Card>
           <div className="grid g-2 mt">
             <Card title="Most correlated pairs" sub="Spearman correlation between factors (Train). Pairs above 0.8 carry overlapping information" flush>
-              <table className="t">
+              <div className="table-wrap"><table className="t">
                 <thead><tr><th>Factor A</th><th>Factor B</th><th className="r">ρ</th></tr></thead>
                 <tbody>{pairs.map((r: any, i: number) => (
                   <tr key={i}><td className="small">{L(r.a)}</td><td className="small">{L(r.b)}</td>
                     <td className="r num strong" style={{ color: Math.abs(r.rho) > 0.8 ? "var(--warn)" : undefined }}>{dec(r.rho, 2)}</td></tr>))}</tbody>
-              </table>
+              </table></div>
             </Card>
             <Card title="Unusual values" sub="Outside 3 × IQR fences; kept, and capped only inside model fitting" flush>
-              <table className="t">
-                <thead><tr><th>Factor</th><th className="r">Median</th><th className="r">Below</th><th className="r">Above</th><th className="r">Default rate of outliers</th></tr></thead>
+              <div className="table-wrap"><table className="t">
+                <thead><tr><th>Factor</th><th className="r">Median</th><th className="r">Below</th><th className="r">Above</th><th className="r">Their default rate</th></tr></thead>
                 <tbody>{(out.data?.rows || []).filter((r: any) => r.below + r.above > 0).map((r: any) => (
                   <tr key={r.feature}><td className="small strong">{r.label}</td><td className="r num small">{num(r.median, 2)}</td><td className="r num small">{num(r.below)}</td>
                     <td className="r num small">{num(r.above)}</td><td className="r num small">{pct(r.outlier_default_rate)}</td></tr>))}</tbody>
-              </table>
+              </table></div>
             </Card>
           </div>
         </>

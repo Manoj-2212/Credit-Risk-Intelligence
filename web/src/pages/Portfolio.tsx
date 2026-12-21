@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, Bell, CircleDollarSign, ShieldAlert, TrendingUp, Users } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import NeedsRun from "../components/NeedsRun";
 import {
   axis, Badge, BAND_COLOR, BandBadge, Card, ChartTip, ErrorBox, Kpi, Loading, Meter, money, num, PageHead, pct,
@@ -55,7 +55,7 @@ export default function Portfolio() {
               <Card title="Where the portfolio sits" sub={`${ent[0].toUpperCase() + ent.slice(1)} in each risk band, by predicted chance of default`}>
                 <div style={{ height: 260 }}>
                   <ResponsiveContainer>
-                    <BarChart data={p.bands} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="28%">
+                    <BarChart data={p.bands} margin={{ top: 22, right: 8, left: 0, bottom: 0 }} barCategoryGap="32%">
                       <CartesianGrid vertical={false} stroke="var(--grid)" />
                       <XAxis dataKey="band" {...axis} tick={{ fontSize: 12 }} />
                       <YAxis {...axis} tickFormatter={(v) => num(v)} width={56} />
@@ -63,6 +63,7 @@ export default function Portfolio() {
                         title={(r: any) => `${r.band} (${r.range})`} />} />
                       <Bar dataKey="accounts" name={ent} radius={[6, 6, 0, 0]}>
                         {p.bands.map((b: any) => <Cell key={b.band} fill={BAND_COLOR[b.band]} />)}
+                        <LabelList dataKey="accounts" position="top" formatter={(v: any) => num(v)} style={{ fill: "var(--text-2)", fontSize: 12, fontWeight: 600 }} />
                       </Bar>
                     </BarChart>
                   </ResponsiveContainer>
@@ -79,17 +80,16 @@ export default function Portfolio() {
               </Card>
               <Card title="Do the predictions hold up?" sub="Each band checked against what actually happened to unseen test customers">
                 {p.band_check.length ? (
-                  <table className="t">
-                    <thead><tr><th>Band</th><th className="r">Customers</th><th className="r">Predicted</th><th className="r">Actual</th></tr></thead>
+                  <div className="table-wrap"><table className="t">
+                    <thead><tr><th>Band</th><th className="r">Predicted</th><th className="r">Actual</th></tr></thead>
                     <tbody>
                       {p.band_check.map((b: any) => (
-                        <tr key={b.band}><td><BandBadge band={b.band} /></td>
-                          <td className="r num muted">{num(b.accounts)}</td>
+                        <tr key={b.band}><td><BandBadge band={b.band} /><div className="small muted num" style={{ marginTop: 3 }}>{num(b.accounts)} {ent}</div></td>
                           <td className="r num">{pct(b.mean_predicted)}</td>
                           <td className="r num strong">{pct(b.observed)}</td></tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 ) : <p className="muted">Available after the held-back test has run.</p>}
                 {p.test_auc && <p className="small muted" style={{ marginTop: 12 }}>
                   The model ranks a defaulter above a non-defaulter {pct(p.test_auc.value, 0)} of the time on customers it never saw.</p>}

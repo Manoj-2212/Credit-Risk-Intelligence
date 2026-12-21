@@ -337,11 +337,22 @@ class DatasetView:
                             "source": "Monitoring"})
         dq = self.frame("dq/findings.parquet")
         if dq is not None:
-            for r in dq[dq["severity"].isin(["error", "warning"])].head(8).itertuples():
-                out.append({"severity": "warning" if r.severity == "warning" else "error", "area": "Data health",
-                            "title": r.title, "detail": r.detail or "", "action": r.treatment or "",
-                            "source": "Data checks"})
-        return out
+            bad = dq[dq["severity"].isin(["error", "warning"])]
+            for title, g in bad.groupby("title", sort=False):
+                cols = [c for c in g["column"].dropna().astype(str) if c]
+                first = g.iloc[0]
+                detail = (f"Columns: {', '.join(cols[:6])}{' and more' if len(cols) > 6 else ''}" if len(cols) > 1
+                          else (first["detail"] or (f"Column: {cols[0]}" if cols else "")))
+                out.append({"severity": "error" if (g["severity"] == "error").any() else "warning",
+                            "area": "Data health", "title": title, "detail": detail,
+                            "action": first["treatment"] or "", "source": "Data checks"})
+        seen, unique = set(), []
+        for a in out:
+            k = (a["title"], a.get("detail"))
+            if k not in seen:
+                seen.add(k)
+                unique.append(a)
+        return unique
 
 
 def list_all(settings: Settings) -> list[dict]:

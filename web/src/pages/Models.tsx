@@ -42,7 +42,7 @@ export default function Models() {
 
           <Card className="mt" title="Side by side" flush>
             <div className="table-wrap">
-              <table className="t">
+              <div className="table-wrap"><table className="t">
                 <thead><tr><th>Model</th><th className="r">CV AUC</th><th className="r">Test AUC</th><th className="r">Test Brier</th>
                   <th className="r">Calibration slope</th><th className="r">Calibration intercept</th><th className="r">Mean predicted</th><th className="r">Observed</th><th>Calibrator</th></tr></thead>
                 <tbody>{MODELS.map((m) => (
@@ -52,7 +52,7 @@ export default function Models() {
                     <td className="r num">{dec(t(m, "calibration_intercept")?.value, 2)}</td><td className="r num">{pct(t(m, "mean_pd")?.value)}</td>
                     <td className="r num">{pct(t(m, "observed_rate")?.value)}</td><td>{chosen(m) || "–"}</td></tr>))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           </Card>
 
@@ -108,7 +108,7 @@ export default function Models() {
           </div>
 
           <Card className="mt" title="Are the differences real?" sub="Paired bootstrap on Test: a difference is clear only when its 95% interval excludes zero" flush>
-            <table className="t">
+            <div className="table-wrap"><table className="t">
               <thead><tr><th>Comparison</th><th>Metric</th><th className="r">Difference</th><th className="r">95% interval</th><th>Verdict</th></tr></thead>
               <tbody>{(paired.data?.rows || []).map((r: any, i: number) => {
                 const clear = r.ci_low > 0 || r.ci_high < 0;
@@ -116,7 +116,7 @@ export default function Models() {
                   <td className="r num">{dec(r.difference, 4)}</td><td className="r num small">{dec(r.ci_low, 4)} to {dec(r.ci_high, 4)}</td>
                   <td>{clear ? <Badge tone="info">Clear difference</Badge> : <Badge>Not distinguishable</Badge>}</td></tr>);
               })}</tbody>
-            </table>
+            </table></div>
           </Card>
         </>
       )}

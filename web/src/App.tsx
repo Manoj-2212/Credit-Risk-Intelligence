@@ -116,6 +116,19 @@ function RunStatus() {
   );
 }
 
+function ModelChip() {
+  const { ds, mode } = useApp();
+  if (!ds?.model) return null;
+  const when = ds.stages?.monitoring?.updated_at || ds.stages?.models?.updated_at;
+  return (
+    <span className="small muted row" style={{ gap: 6 }} title={`Model bundle ${ds.model.sha256}`}>
+      <ShieldCheck size={14} />
+      {mode === "analyst" ? ds.model.primary_name[1] : ds.model.primary_name[0]} · limit {(ds.model.risk_limit * 100).toFixed(1)}%
+      {when && <> · updated {new Date(when).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</>}
+    </span>
+  );
+}
+
 function Topbar() {
   const { datasets, key, setKey, theme, setTheme } = useApp();
   return (
@@ -126,6 +139,7 @@ function Topbar() {
       </select>
       <RunStatus />
       <div className="spacer" />
+      <ModelChip />
       <button className="btn icon-btn" title={theme === "dark" ? "Light theme" : "Dark theme"} aria-label="Toggle theme"
         onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
         {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
