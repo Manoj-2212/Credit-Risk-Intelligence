@@ -174,10 +174,10 @@ function UploadWizard() {
                 {ins.info.delimiter ? ` Separator: ${ins.info.delimiter === "\t" ? "tab" : ins.info.delimiter}.` : ""} Check the preview below looks right.</p></div>
           </div>
           <div className="table-wrap mt" style={{ maxHeight: 230, border: "1px solid var(--border)", borderRadius: 10 }}>
-            <table className="t">
+            <div className="table-wrap"><table className="t">
               <thead><tr>{Object.keys(ins.preview[0] || {}).map((c) => <th key={c}>{c}</th>)}</tr></thead>
               <tbody>{ins.preview.slice(0, 6).map((r: any, i: number) => <tr key={i}>{Object.values(r).map((v: any, j) => <td key={j} className="small">{v === null ? "" : String(v)}</td>)}</tr>)}</tbody>
-            </table>
+            </table></div>
           </div>
 
           <h3 style={{ fontSize: 15, margin: "22px 0 8px" }}>1. Which column is the outcome?</h3>
@@ -212,7 +212,7 @@ function UploadWizard() {
 
           <h3 style={{ fontSize: 15, margin: "22px 0 8px" }}>2. How should each column be used?</h3>
           <div className="table-wrap" style={{ maxHeight: 380, border: "1px solid var(--border)", borderRadius: 10 }}>
-            <table className="t">
+            <div className="table-wrap"><table className="t">
               <thead><tr><th>Column</th><th>Looks like</th><th>Missing</th><th>Use as</th></tr></thead>
               <tbody>
                 {ins.profile.map((p: any) => (
@@ -227,7 +227,7 @@ function UploadWizard() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
 
           <h3 style={{ fontSize: 15, margin: "22px 0 8px" }}>3. Business fields and name</h3>
