@@ -1,6 +1,5 @@
 # Secrets
 .env
-.streamlit/secrets.toml
 
 # Data and outputs (never committed)
 data/

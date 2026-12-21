@@ -6,11 +6,18 @@ The single source of continuity between sessions. Update it at the end of every 
 
 | Item | State |
 |---|---|
-| Phase | **Project complete: Phases 1 to 6 done** (D43). Model card and limitations in `docs/`; README rewritten. Open: Manoj's check on Windows 11; whether to remove the older Streamlit app; D14 still provisional |
+| Phase | **Final: ready for deployment on one machine** (D44–D46). Watchlist review queue, UI fixes from Manoj's Windows screenshots, Streamlit removed, chart polish. 98 tests passed, 0 skipped. See README "Deployment checklist". D14 still provisional |
 | Product name | Credit Risk Intelligence (full title: Credit Risk Intelligence & Predictive Analytics Platform). Python package and command: `cri` |
 | Repository | github.com/Manoj-2212/Credit-Risk-Intelligence (private), branch `main` |
 | Data | Official UCI file downloaded and verified; SHA-256 `30c6be3a…00933` recorded in the dataset specification |
 | Results | Real models trained and tested once on Test (UCI): ROC-AUC LightGBM 0.779 (0.764–0.794), Logistic Regression 0.763 (0.748–0.779), scorecard 0.759 (0.744–0.775); Brier 0.1343 / 0.1377 / 0.1392; risk limit 16.7% |
+
+## Final check (21 December 2026)
+
+* Fixed the 10 issues found in Manoj's screenshots (D44, D45 and layout work), plus chart polish.
+* Removed the Streamlit app, its tests and unused packages (D46). Full test suite: 98 passed,
+  0 skipped. Every page checked in both themes at 1,100 × 600 and 1,366 × 768: no console errors,
+  no overflowing cards, logo and mode switch always visible.
 
 ## Phase 6 outcome (21 December 2026)
 
@@ -176,6 +183,7 @@ Everything not listed above is unchanged from v3.
 - 2026-12-20: Built and tested Phase 1; verified the real UCI file.
 - 2026-12-20: Renamed the product to Credit Risk Intelligence (package `cri`, decision D17), re-ran the real-data pipeline (identical split hash) and all 62 tests, pushed to Manoj-2212/Credit-Risk-Intelligence.
 - 2026-12-20: Manoj verified Phase 1 on Windows 11 (62 tests, matching split). Built Phase 2 (features, partition guard, Train-only EDA, leakage tests, D18–D24) and the interface redesign (D25); 85 tests passing; pushed.
+- 2026-12-21: Final check: screenshot fixes, Streamlit removed, deployment checklist; 98 tests passing; pushed.
 - 2026-12-21: Phase 6 documentation (model card, limitations, README); project complete; pushed.
 - 2026-12-21: React + FastAPI interface (D34–D37), then Phase 5 (fairness, feature sets, A1) and the interface upgrade (D38–D42); 182 tests passing; pushed.
-- 2026-12-21: Product transformation (Manoj's request): plan in docs/PRODUCT_PLAN.md, then built uploads, analysis, three models, explanations, monitoring and the two-mode interface; 171 tests passing; pushed.
+- 2026-12-21: Product transformation (Manoj's request): built uploads, analysis, three models, explanations, monitoring and the two-mode interface; 171 tests passing; pushed.

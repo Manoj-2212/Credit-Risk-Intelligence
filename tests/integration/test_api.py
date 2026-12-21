@@ -58,6 +58,16 @@ def test_api_figures_match_saved_results(client_and_base):
     pds = [r["pd"] for r in w["rows"]]
     assert pds == sorted(pds, reverse=True) and all(r["flagged"] for r in w["rows"])
 
+    # review queue sized to capacity: exactly the N highest chances of default
+    q = c.get(f"/api/datasets/{KEY}/customers", params={"top": 50, "limit": 100}).json()
+    assert q["total"] == 50
+    assert min(r["pd"] for r in q["rows"]) >= scores["pd"].nlargest(50).min() - 1e-12
+    assert all(":" in x for r in q["rows"] for x in r["reasons"]), "reasons carry the customer's value"
+    vh = c.get(f"/api/datasets/{KEY}/customers", params={"band": "Very high", "limit": 1}).json()
+    assert vh["total"] == int((scores["risk_band"] == "Very high").sum())
+    csv = c.get(f"/api/datasets/{KEY}/export/watchlist.csv", params={"top": 50}).text
+    assert len(csv.strip().splitlines()) == 51
+
     one = w["rows"][0]["id"]
     cust = c.get(f"/api/datasets/{KEY}/customers/{one}").json()
     assert cust["pd"] == pytest.approx(float(scores.set_index("entity_id").loc[one, "pd"]))

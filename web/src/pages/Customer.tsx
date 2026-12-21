@@ -4,7 +4,7 @@ import { ArrowDownRight, ArrowUpRight, Search } from "lucide-react";
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import NeedsRun from "../components/NeedsRun";
 import {
-  axis, Badge, BAND_COLOR, BandBadge, Card, ChartTip, dec, Empty, ErrorBox, Loading, InlineLoading, Meter, RiskGauge, MODEL_COLOR, modelName,
+  axis, Badge, BAND_COLOR, BandBadge, Card, ChartTip, dec, Empty, ErrorBox, withArticle, Loading, InlineLoading, Meter, RiskGauge, MODEL_COLOR, modelName,
   money, num, PageHead, PARTITION_NAME, pct, useApp, useDs,
 } from "../lib";
 
@@ -49,7 +49,7 @@ export default function Customer() {
     <>
       <PageHead eyebrow={ds.name} title={id ? `${ds.entity[0].toUpperCase() + ds.entity.slice(1)} #${id}` : "Customer lookup"}
         sub={id ? "Predicted chance of default, the decision it implies, and the reasons behind it."
-          : `Enter a ${ds.entity} ID to see its risk and the reasons for it.`} actions={search} />
+          : `Enter ${withArticle(ds.entity)} ID to see its risk and the reasons for it.`} actions={search} />
       <NeedsRun stages={["explain"]} what="customer explanations" />
       <ErrorBox error={error} />
       {!id && ds.stages.explain?.ready && (
@@ -59,8 +59,8 @@ export default function Customer() {
               {top.data.rows.map((r: any) => (
                 <Link key={r.id} to={`/customer/${r.id}`} className="card" style={{ textDecoration: "none", color: "inherit", boxShadow: "none" }}>
                   <div className="row"><span className="strong">#{r.id}</span><span style={{ marginLeft: "auto" }}><BandBadge band={r.band} /></span></div>
-                  <div className="strong num" style={{ fontSize: 24, marginTop: 6 }}>{pct(r.pd, 0)}</div>
-                  <div className="small muted">{r.reasons.slice(0, 2).join(" · ")}</div>
+                  <div className="strong num" style={{ fontSize: 24, marginTop: 6 }}>{pct(r.pd, 1)}</div>
+                  <div className="small muted">{r.reasons.slice(0, 2).map((x: string) => <div key={x}>{x}</div>)}</div>
                 </Link>
               ))}
             </div>

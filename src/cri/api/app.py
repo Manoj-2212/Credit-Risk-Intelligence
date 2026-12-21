@@ -106,14 +106,15 @@ def create_app() -> FastAPI:
         return {"version": __version__, "auth_required": bool(_password())}
 
     @app.post("/api/login")
-    def login(body: Login, response: Response):
+    def login(body: Login, request: Request, response: Response):
         pw = _password()
         if not pw:
             return {"ok": True}
         if not hmac.compare_digest(body.password, pw):
             time.sleep(0.5)
             raise HTTPException(401, "Wrong password")
-        response.set_cookie(COOKIE, _token(pw), httponly=True, samesite="strict")
+        https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+        response.set_cookie(COOKIE, _token(pw), httponly=True, samesite="strict", secure=https)
         return {"ok": True}
 
     @app.get("/api/session")
@@ -157,11 +158,12 @@ def create_app() -> FastAPI:
         if name not in READABLE.get(stage, set()):
             raise HTTPException(404, "Unknown result")
         v = _view(key, settings)
-        frame = v.frame(f"{stage}/{name}.parquet")
+        frame = v.findings() if (stage, name) == ("dq", "findings") else v.frame(f"{stage}/{name}.parquet")
         if frame is None:
             return {"available": False, "rows": []}
         if "feature" in frame.columns and "label" not in frame.columns:
             frame = frame.assign(label=frame["feature"].map(lambda f: v.label(str(f))))
+        frame = v.with_missing_wording(frame)
         return {"available": True, "rows": records(frame)}
 
     @app.get("/api/datasets/{key}/manifest")
@@ -183,9 +185,9 @@ def create_app() -> FastAPI:
     def customers(key: str, band: str | None = None, flagged: bool | None = None, q: str | None = None,
                   partition: str | None = None, sort: str = "pd", desc: bool = True,
                   offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=500),
-                  settings: Settings = Depends(get_settings)):
+                  top: int | None = Query(None, ge=1), settings: Settings = Depends(get_settings)):
         return _view(key, settings).watchlist(band=band, flagged=flagged, q=q, partition=partition, sort=sort,
-                                              desc=desc, offset=offset, limit=limit)
+                                              desc=desc, offset=offset, limit=limit, top=top)
 
     @app.get("/api/datasets/{key}/customers/{entity_id}")
     def customer(key: str, entity_id: int, settings: Settings = Depends(get_settings)):
@@ -247,7 +249,8 @@ def create_app() -> FastAPI:
                                  headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
     @app.get("/api/datasets/{key}/export/{what}.csv")
-    def export(key: str, what: str, settings: Settings = Depends(get_settings)):
+    def export(key: str, what: str, band: str | None = None, flagged: bool | None = None,
+               top: int | None = Query(None, ge=1), settings: Settings = Depends(get_settings)):
         v = _view(key, settings)
         if what == "scores":
             s = v.scores()
@@ -267,7 +270,9 @@ def create_app() -> FastAPI:
             s = v.scores()
             if s is None:
                 raise HTTPException(404, "Scores are not available yet. Run the analyses first.")
-            w = v.watchlist(flagged=True, limit=len(s))["rows"]
+            if band is None and flagged is None and top is None:
+                flagged = True                      # default: every customer at or above the risk limit
+            w = v.watchlist(band=band, flagged=flagged, top=top, limit=len(s))["rows"]
             frame = pd.DataFrame([{**{k: r[k] for k in ("id", "pd", "band", "exposure", "balance",
                                                         "amount_at_risk", "partition")},
                                    "reasons": "; ".join(r["reasons"])} for r in w])

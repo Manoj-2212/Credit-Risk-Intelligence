@@ -158,6 +158,9 @@ export function useResult(stage: string, name: string) {
 
 // ---------------------------------------------------------------- formatting
 
+/** "an account", "a loan" */
+export const withArticle = (w: string) => `${/^[aeiou]/i.test(w) ? "an" : "a"} ${w}`;
+
 export const pct = (v: number | null | undefined, d = 1) =>
   v === null || v === undefined || Number.isNaN(v) ? "–" : `${(v * 100).toFixed(d)}%`;
 export const num = (v: number | null | undefined, d = 0) =>
@@ -355,3 +358,8 @@ export function ChartTip({ active, payload, label, fmt, title }: any) {
 }
 
 export const axis = { stroke: "var(--border-strong)", tickLine: false, axisLine: false } as const;
+
+/** Legend props that keep the series in the given order (Recharts sorts by name otherwise). */
+export function legendOrder(names: string[]) {
+  return { itemSorter: (i: any) => names.indexOf(i.value), iconSize: 10, wrapperStyle: { fontSize: 12, paddingTop: 10 } } as any;
+}

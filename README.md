@@ -4,7 +4,7 @@ A validation-first credit-risk analytics platform: a Python engine on PostgreSQL
 
 The platform is dataset-agnostic: each dataset is described by a specification file in `datasets/` (column mapping, types, roles, validation rules). The first dataset is the UCI **Default of Credit Card Clients** data (30,000 Taiwanese cardholders, April to September 2005, outcome in October 2005).
 
-> **Status: complete (Phases 1 to 6).** Data foundation, SQL features with leakage tests, three validated models, explanations, monitoring, a fairness and robustness audit, dataset upload, and a web interface with Business and Analyst modes. 182 automated tests. See [docs/PROGRESS.md](docs/PROGRESS.md), the [model card](docs/MODEL_CARD.md) and the [limitations](docs/LIMITATIONS.md).
+> **Status: complete (Phases 1 to 6).** Data foundation, SQL features with leakage tests, three validated models, explanations, monitoring, a fairness and robustness audit, dataset upload, and a web interface with Business and Analyst modes. 98 automated tests (engine, database and API). See [docs/PROGRESS.md](docs/PROGRESS.md), the [model card](docs/MODEL_CARD.md) and the [limitations](docs/LIMITATIONS.md).
 >
 > It supports analytical decisions. It does not approve or decline real applications and claims no regulatory compliance.
 
@@ -67,7 +67,7 @@ npm install
 npm run build        # or: npm run dev  (with python -m cri serve running)
 ```
 
-The earlier Streamlit dashboard is still included (`python -m cri app`) but is no longer developed; the React app replaces it.
+`python -m cri app` is the same command (it replaced the earlier Streamlit dashboard, which has been removed).
 
 ## Two ways to use it
 
@@ -166,7 +166,7 @@ python -m cri phase1
 
 If your hash differs, tell me: the split is meant to be identical on every machine.
 
-To try everything without the real file, use `python -m cri phase1 --synthetic`. The dashboard then shows a *Synthetic data* warning on every page.
+To try everything without the real file, use `python -m cri phase1 --synthetic`. The web application then shows a *Synthetic data* warning at the top of every page.
 
 Then build the features, the analyses and the models:
 
@@ -218,7 +218,6 @@ Then open <http://127.0.0.1:8000>. Stop it with `Ctrl+C`. If a dataset still nee
 | `python -m cri phase3` | `analyse`, `models`, `evaluate`, `explain`, `monitor`, `robustness` |
 | `python -m cri datasets` | List datasets; add `--dataset <key>` to any stage command to run it for an upload |
 | `python -m cri serve` | Start the web application at http://127.0.0.1:8000 |
-| `python -m cri app` | Start the older Streamlit dashboard |
 | `python -m pytest` | Run all tests |
 
 ### Troubleshooting
@@ -259,16 +258,32 @@ src/cri/               the Python package
   pipeline.py             runs the stages in order (command line and Datasets page)
   synthetic.py            synthetic data in the source layout
   db.py, settings.py, logging_setup.py, artefacts.py, errors.py, cli.py
-  ui/                     Streamlit design system and page views (older interface)
-web/                      React + Vite interface; built output in web/dist (committed)
-app/main.py               Streamlit entry point and navigation (older interface)
-app/static/fonts/         self-hosted Inter font (SIL Open Font License, see OFL.txt)
-app/modules/              one file per page; the page content is in src/cri/ui/views/
-tests/                    unit, integration (PostgreSQL 18) and dashboard tests
+web/                      React + Vite interface; built output in web/dist (committed);
+                          self-hosted Inter font in web/public/fonts (SIL Open Font License)
+tests/                    unit, integration (PostgreSQL 18) and API tests
 docs/                     progress log, decision record, model card, limitations
 ```
 
 Data (`data/`), outputs (`artefacts/`), logs (`logs/`) and `.env` are never committed.
+
+## Deployment checklist
+
+The application is ready to run on one machine. Before putting it on a server that other people
+reach, do these steps; none of them needs code changes.
+
+1. **Password.** Set `CRI_APP_PASSWORD` in `.env`. Without it the server refuses to listen on the
+   network.
+2. **HTTPS.** Put the app behind a reverse proxy that terminates HTTPS (for example Caddy or
+   Nginx) and forwards to `python -m cri serve --host 0.0.0.0 --port 8000`. The sign-in cookie is
+   marked secure when the proxy reports HTTPS.
+3. **Database.** Keep PostgreSQL on 127.0.0.1 (the default in `docker-compose.yml`) with a long
+   password in `.env`. Back up the Docker volume if uploads matter.
+4. **Data and results.** Copy or rebuild `data/` and `artefacts/` on the server
+   (`python -m cri fetch`, `phase1`, `phase2`, `phase3`). They are never in Git.
+5. **One process.** Analyses run in a background thread of the web server, so run a single server
+   process (no multiple workers).
+6. **Read the limitations** ([docs/LIMITATIONS.md](docs/LIMITATIONS.md)): this is an analysis tool,
+   not a lending decision system.
 
 ## Data source and licence
 

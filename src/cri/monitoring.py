@@ -232,7 +232,8 @@ def early_warnings(base, drift: pd.DataFrame, perf: pd.DataFrame, scores: pd.Dat
                         "Review the calibration before using probabilities for pricing or provisioning")
     findings = _read(base, "dq/findings.parquet")
     if findings is not None:
-        n_warn = int((findings["severity"] == "warning").sum())
+        known = (findings["check_id"] == "codes.undocumented") & findings["treatment"].fillna("").astype(str).ne("")
+        n_warn = int(((findings["severity"] == "warning") & ~known).sum())
         if n_warn:
             add("info", "Data health", f"{n_warn} data-health warnings are recorded",
                 "Each has a recorded treatment on the Data Health page", "Review them before relying on results")

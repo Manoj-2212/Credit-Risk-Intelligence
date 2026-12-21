@@ -19,7 +19,7 @@ export default function Portfolio() {
 
   const headline = s
     ? `Out of ${num(s.all.accounts)} ${ent}, about ${pct(s.held_out.expected_default_rate, 0)} are expected to default. `
-      + `${num(s.all.flagged)} are at or above the risk limit and should be reviewed.`
+      + `${num(s.all.flagged)} are at or above the risk limit and should not get more credit.`
     : o ? `${pct(o.default_rate, 1)} of ${ent} in the analysis sample defaulted.` : "";
 
   return (
@@ -59,7 +59,7 @@ export default function Portfolio() {
               <Kpi label={<><ShieldAlert size={14} />Above the risk limit</>} value={num(s.all.flagged)}
                 tone="var(--band-veryhigh)"
                 foot={<><Badge tone="bad">{pct(s.all.flagged_share)}</Badge> of all {ent}</>} />
-              <Kpi label={<><CircleDollarSign size={14} />Expected loss on current balances</>}
+              <Kpi label={<><CircleDollarSign size={14} />Expected loss on balances</>}
                 value={s.all.balance_at_risk !== null ? money(s.all.balance_at_risk, cur) : "Not available"}
                 tone="var(--band-high)"
                 foot={s.all.balance_at_risk !== null ? "Chance of default × balance owed today"

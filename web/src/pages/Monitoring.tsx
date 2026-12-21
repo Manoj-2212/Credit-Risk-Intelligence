@@ -1,6 +1,6 @@
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import NeedsRun from "../components/NeedsRun";
-import { axis, Badge, BAND_COLOR, Card, ChartTip, dec, Loading, money, MODEL_COLOR, MODEL_NAME, num, PageHead, PARTITION_NAME, pct, useApp, useResult } from "../lib";
+import { axis, Badge, BAND_COLOR, Card, ChartTip, dec, Loading, money, MODEL_COLOR, MODEL_NAME, num, PageHead, PARTITION_NAME, pct, useApp, useResult, legendOrder } from "../lib";
 
 export default function Monitoring() {
   const { ds } = useApp();
@@ -34,9 +34,9 @@ export default function Monitoring() {
                   <BarChart data={aucRows} margin={{ right: 8 }} barGap={3}>
                     <CartesianGrid vertical={false} stroke="var(--grid)" />
                     <XAxis dataKey="partition" {...axis} />
-                    <YAxis domain={[0.5, 1]} {...axis} width={40} tickFormatter={(v) => dec(v, 2)} />
+                    <YAxis domain={[0.5, 1]} ticks={[0.5, 0.6, 0.7, 0.8, 0.9, 1]} {...axis} width={40} tickFormatter={(v) => dec(v, 1)} />
                     <Tooltip cursor={{ fill: "var(--surface-3)" }} content={<ChartTip fmt={(v: number) => dec(v, 3)} />} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Legend {...legendOrder([MODEL_NAME.lightgbm[1], MODEL_NAME.logistic[1], MODEL_NAME.scorecard[1]])} />
                     {["lightgbm", "logistic", "scorecard"].map((m) => <Bar key={m} dataKey={m} name={MODEL_NAME[m][1]} fill={MODEL_COLOR[m]} radius={[4, 4, 0, 0]} />)}
                   </BarChart>
                 </ResponsiveContainer>
@@ -50,7 +50,7 @@ export default function Monitoring() {
                     <XAxis dataKey="scenario" {...axis} tick={{ fontSize: 11 }} />
                     <YAxis {...axis} width={56} tickFormatter={(v) => num(v)} />
                     <Tooltip cursor={{ fill: "var(--surface-3)" }} content={<ChartTip fmt={(v: number) => num(v)} />} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Legend {...legendOrder(["Low", "Moderate", "High", "Very high"])} />
                     {["Low", "Moderate", "High", "Very high"].map((b) => <Bar key={b} dataKey={`band_${b}`} name={b} stackId="a" fill={BAND_COLOR[b]} />)}
                   </BarChart>
                 </ResponsiveContainer>
@@ -95,7 +95,7 @@ export default function Monitoring() {
                     <XAxis dataKey="month" {...axis} />
                     <YAxis {...axis} width={44} tickFormatter={(v) => pct(v, 0)} />
                     <Tooltip content={<ChartTip fmt={(v: number) => pct(v)} />} />
-                    <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} />
+                    <Legend iconType="plainline" {...legendOrder(["Any delay", "Average share of bill repaid"])} />
                     <Line dataKey="share_late" name="Any delay" stroke="var(--band-high)" strokeWidth={2} />
                     <Line dataKey="mean_paid_ratio" name="Average share of bill repaid" stroke="var(--accent)" strokeWidth={2} />
                   </LineChart>

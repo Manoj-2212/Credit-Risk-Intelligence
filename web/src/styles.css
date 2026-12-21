@@ -433,3 +433,29 @@ a.hb-chip:hover { background: rgba(255,255,255,.22); text-decoration: none; }
 .content > * { animation: rise .22s ease both; }
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .content > *, .skel, .palette-back { animation: none; } .shell { transition: none; } }
+
+/* ---------- final fixes: short screens, tables, tiles ---------- */
+.side { overflow: hidden; }
+.side .nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.14) transparent; }
+.side .nav::-webkit-scrollbar { width: 6px; }
+.side .nav::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 6px; }
+.side .brand, .side .mode-switch, .side .mode-mini, .side .side-foot { flex: none; }
+@media (max-height: 700px) {
+  .brand { padding-bottom: 10px; }
+  .mode-switch { margin-bottom: 6px; }
+  .nav a { padding: 6px 10px; }
+  .nav-group { padding: 8px 10px 2px; }
+}
+table.t th.r + th:not(.r), table.t td.r + td:not(.r) { padding-left: 24px; }
+.kpi .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .label > svg { flex: none; }
+table.t td.r { white-space: nowrap; }
+kbd { white-space: nowrap; }
+.topbar .select { min-width: 200px; }
+@media (max-width: 1300px) {
+  .model-chip { display: none !important; }
+}
+@media (max-width: 1150px) {
+  .search-btn span { display: none; }
+}

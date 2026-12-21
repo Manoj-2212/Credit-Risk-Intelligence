@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CheckCircle2, Info, TriangleAlert } from "lucide-react";
 import NeedsRun from "../components/NeedsRun";
-import { axis, Badge, Card, ChartTip, dec, Empty, MODEL_COLOR, MODEL_NAME, num, PageHead, pct, Skeleton, useApp, useResult } from "../lib";
+import { axis, Badge, Card, ChartTip, dec, Empty, MODEL_COLOR, MODEL_NAME, num, PageHead, pct, Skeleton, useApp, useResult, legendOrder } from "../lib";
 
 const STATUS_TONE: Record<string, string> = { "Within guideline": "good", Review: "warn", "Too few to judge": "neutral" };
 const VARIANT_NAME: Record<string, string> = {
@@ -34,7 +34,7 @@ export function GroupChart({ rows, height = 250 }: { rows: any[]; height?: numbe
           <XAxis dataKey="group" {...axis} />
           <YAxis {...axis} width={44} tickFormatter={(v) => pct(v, 0)} />
           <Tooltip cursor={{ fill: "var(--surface-3)" }} content={<ChartTip fmt={(v: number) => pct(v)} />} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
+          <Legend {...legendOrder(["Actually defaulted", "Predicted", "Flagged by the limit"])} />
           <Bar dataKey="observed_rate" name="Actually defaulted" fill="var(--m-logistic)" radius={[4, 4, 0, 0]} />
           <Bar dataKey="mean_pd" name="Predicted" fill="var(--m-lightgbm)" radius={[4, 4, 0, 0]} />
           <Bar dataKey="flagged_share" name="Flagged by the limit" fill="var(--band-high)" radius={[4, 4, 0, 0]} />
@@ -122,7 +122,7 @@ export default function Fairness() {
                       <XAxis dataKey="model" {...axis} />
                       <YAxis domain={[0.5, 0.85]} {...axis} width={40} tickFormatter={(v) => dec(v, 2)} />
                       <Tooltip cursor={{ fill: "var(--surface-3)" }} content={<ChartTip fmt={(v: number) => dec(v, 3)} />} />
-                      <Legend wrapperStyle={{ fontSize: 12 }} />
+                      <Legend {...legendOrder([VARIANT_NAME.S0, VARIANT_NAME.S1])} />
                       <Bar dataKey="S0" name={VARIANT_NAME.S0} fill="var(--faint)" radius={[4, 4, 0, 0]} />
                       <Bar dataKey="S1" name={VARIANT_NAME.S1} fill="var(--accent)" radius={[4, 4, 0, 0]} />
                     </BarChart>

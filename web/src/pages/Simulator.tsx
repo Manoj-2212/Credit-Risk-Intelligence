@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import NeedsRun from "../components/NeedsRun";
-import { axis, Card, ChartTip, Kpi, Loading, money, num, PageHead, pct, useApp, useDs } from "../lib";
+import { axis, Card, ChartTip, Kpi, Loading, money, num, PageHead, pct, useApp, useDs, legendOrder } from "../lib";
 
 export default function Simulator() {
   const { ds, mode } = useApp();
@@ -87,7 +87,7 @@ export default function Simulator() {
                       <XAxis dataKey="limit" type="number" domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} {...axis} tickFormatter={(v) => pct(v, 0)} />
                       <YAxis {...axis} width={44} tickFormatter={(v) => pct(v, 0)} domain={[0, 1]} />
                       <Tooltip content={<ChartTip title={(r: any) => `Limit ${pct(r.limit, 0)}`} fmt={(v: number) => pct(v)} />} />
-                      <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} />
+                      <Legend iconType="plainline" {...legendOrder(["Defaults caught", "Customers flagged"])} />
                       <ReferenceLine x={limit} stroke="var(--accent)" strokeDasharray="4 4" />
                       <Line dataKey="defaults_caught_share" name="Defaults caught" stroke="var(--band-low)" strokeWidth={2} dot={false} />
                       <Line dataKey="flagged_share" name="Customers flagged" stroke="var(--band-veryhigh)" strokeWidth={2} dot={false} />
