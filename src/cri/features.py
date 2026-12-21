@@ -379,7 +379,7 @@ def run_features(settings: Settings, db: DatabaseSettings, spec: DatasetSpec, *,
     artefacts.write_frame(base, "features/feature_catalog.parquet", cat)
     (base / "features").mkdir(parents=True, exist_ok=True)
     (base / "features" / "feature_views.sql").write_text(sql_text(spec), encoding="utf-8")
-    artefacts.remove_stage_outputs(base, "eda", EDA_FILES)
+    artefacts.invalidate_after(base, "features")
     artefacts.update_manifest(base, "features", {
         "build_id": build_id, "sql_sha256": digest, "ingest_run_id": ingest["run_id"], "rows": len(frame),
         "s0": [f.name for f in catalog if "S0" in f.sets], "s1": [f.name for f in catalog if "S1" in f.sets],

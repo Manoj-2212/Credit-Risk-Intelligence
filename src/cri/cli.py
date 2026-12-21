@@ -10,6 +10,13 @@ Commands
   features     build the clean views and the feature materialised view
   eda          Train-only segment analysis for the Portfolio Overview
   phase2       features + eda
+  analyse      Train-only customer groups, risk factors and statistics
+  models       train, calibrate and freeze the three risk models
+  evaluate     the single, guarded evaluation on the Test partition
+  explain      score every account and prepare explanations
+  monitor      changes in customer data, early warnings, stress scenarios
+  phase3       analyse + models + evaluate + explain + monitor
+  datasets     list datasets (built-in and uploaded)
   status       show which pipeline stages have produced output
   app          start the Streamlit dashboard
 """
@@ -137,13 +144,70 @@ def cmd_status(args, settings) -> int:
     spec = load_spec(settings.dataset_spec_path())
     stages = artefacts.read_manifest(settings.dataset_artefacts(spec.key)).get("stages", {})
     print(f"Dataset: {spec.name} ({spec.key})")
-    for stage in ("ingest", "split", "features", "eda"):
+    for stage in ("ingest", "split", "features", "eda", "analysis", "models", "evaluation", "explain", "monitoring"):
         rec = stages.get(stage)
         if not rec:
-            print(f"  {stage:<8} not run")
+            print(f"  {stage:<10} not run")
         else:
             extra = rec.get("status", "") or ""
-            print(f"  {stage:<8} {extra or 'done':<10} {rec.get('source_kind', '')} data, updated {rec['updated_at']}")
+            print(f"  {stage:<10} {extra or 'done':<10} {rec.get('source_kind', '')} data, updated {rec['updated_at']}")
+    return 0
+
+
+def _ds(args, settings):
+    from cri.datasets import load_dataset
+    return load_dataset(settings, getattr(args, "dataset", None))
+
+
+def cmd_stage(args, settings) -> int:
+    from cri.pipeline import run_step
+
+    ds = _ds(args, settings)
+    db = load_database_settings(settings.root)
+    steps = {"analyse": ["analysis"], "models": ["models"], "evaluate": ["evaluation"], "explain": ["explain"],
+             "monitor": ["monitoring"],
+             "phase3": ["analysis", "models", "evaluation", "explain", "monitoring"]}[args.command]
+    for step in steps:
+        out = run_step(step, settings, db, ds)
+        _report(step, out, ds)
+    return 0
+
+
+def _report(step: str, out: dict, ds) -> None:
+    if step == "analysis":
+        f = out["factors"].head(5)
+        print(f"Analysis {out['analysis_id']}: {len(out['factors'])} risk factors ranked (Train only). Strongest: "
+              + ", ".join(f"{r.label} ({r.strength.lower()})" for r in f.itertuples()))
+    elif step == "models":
+        cv = out["cv"].set_index("model")
+        print(f"Models frozen, run {out['run_id']}. Primary model: {out['primary']}. Risk limit {out['risk_limit']:.1%}")
+        for m, r in cv.iterrows():
+            print(f"  {m:<10} cross-validated ROC-AUC {r.roc_auc_mean:.3f} (sd {r.roc_auc_std:.3f}), "
+                  f"Brier {r.brier_mean:.4f}")
+        print(f"  Bundle SHA-256 {out['sha256']}")
+    elif step == "evaluation":
+        m = out["metrics"]
+        print(f"Test evaluation of run {out['run_id']} (read once):")
+        for model, g in m.groupby("model"):
+            r = g.set_index("metric")
+            print(f"  {model:<10} ROC-AUC {r.loc['roc_auc', 'value']:.3f} "
+                  f"({r.loc['roc_auc', 'ci_low']:.3f} to {r.loc['roc_auc', 'ci_high']:.3f}), "
+                  f"Brier {r.loc['brier', 'value']:.4f}")
+    elif step == "explain":
+        s = out["scores"]
+        print(f"Scored {len(s):,} {ds.entity_plural}; {int(s['flagged'].sum()):,} at or above the risk limit")
+    elif step == "monitoring":
+        w = out["warnings"]
+        print(f"Monitoring: {int(w['severity'].isin(['error', 'warning']).sum())} early warnings")
+
+
+def cmd_datasets(args, settings) -> int:
+    from cri import artefacts
+    from cri.datasets import list_datasets
+
+    for d in list_datasets(settings):
+        stages = artefacts.read_manifest(settings.dataset_artefacts(d["key"])).get("stages", {})
+        print(f"  {d['key']:<28} {d['kind']:<14} {d['name']}  [{', '.join(stages) or 'no outputs'}]")
     return 0
 
 
@@ -178,6 +242,16 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("eda", help="Train-only segment analysis").set_defaults(func=cmd_eda)
     sub.add_parser("phase2", help="features, then eda").set_defaults(func=cmd_phase2)
     sub.add_parser("status", help="show pipeline stage status").set_defaults(func=cmd_status)
+    for name, help_text in (("analyse", "customer groups, risk factors and statistics (Train only)"),
+                            ("models", "train, calibrate and freeze the risk models"),
+                            ("evaluate", "single guarded evaluation on Test"),
+                            ("explain", "score every account and prepare explanations"),
+                            ("monitor", "changes in customer data, warnings and stress scenarios"),
+                            ("phase3", "analyse, models, evaluate, explain, monitor")):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("--dataset", help="dataset key (default: the active dataset)")
+        p.set_defaults(func=cmd_stage)
+    sub.add_parser("datasets", help="list datasets").set_defaults(func=cmd_datasets)
     p = sub.add_parser("app", help="start the dashboard")
     p.add_argument("streamlit_args", nargs=argparse.REMAINDER)
     p.set_defaults(func=cmd_app)

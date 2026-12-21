@@ -4,23 +4,34 @@ A validation-first credit-risk analytics platform built on PostgreSQL 18 and Str
 
 The platform is dataset-agnostic: each dataset is described by a specification file in `datasets/` (column mapping, types, roles, validation rules). The first dataset is the UCI **Default of Credit Card Clients** data (30,000 Taiwanese cardholders, April to September 2005, outcome in October 2005).
 
-> **Status: Phase 1 (foundation and data) complete.** No model has been trained and no model metric exists yet. See [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: product transformation complete (Phase 3 models included).** Two user experiences (Business Mode by default, Analyst Mode for technical detail), dataset upload with schema mapping, three trained and tested risk models, explanations, a risk-limit simulator and monitoring. See [docs/PROGRESS.md](docs/PROGRESS.md).
+>
+> It supports analytical decisions. It does not approve or decline real applications and claims no regulatory compliance.
 
 ## What works now
 
 | Area | State |
 |---|---|
 | PostgreSQL 18 in Docker, versioned SQL migrations | Done |
-| Download with SHA-256 check, validation against the dataset specification, loading with reconciliation | Done |
-| Data-quality log (database and dashboard) | Done |
-| Synthetic data in the same layout, for development without the real file | Done |
-| Four-way stratified split (60/10/10/20) with 5 CV folds and a reproducible hash | Done |
-| Clean and monthly SQL views; 29 account features in a PostgreSQL materialised view, with a recorded SQL hash | Done (Phase 2) |
-| Partition guard: only Train labels can be read before final evaluation; every request is logged | Done (Phase 2) |
-| Train-only segment analysis with Wilson 95% intervals, stored in PostgreSQL and shown on Portfolio Overview | Done (Phase 2) |
-| Leakage and invariance tests (labels, held-out partitions, subsets, independent recomputation) | Done (Phase 2) |
-| Dashboard: redesigned interface; Data Quality and Portfolio Overview complete; honest not-available states elsewhere | Done |
-| Models, calibration, cutoff simulation, explanations, audit, stability | Phases 3 to 5 |
+| UCI reference dataset: download with SHA-256 check, validation, loading with reconciliation, data-quality log | Done |
+| Four-way stratified split (60/10/10/20), 5 CV folds, reproducible hash; partition guard that refuses Test outside the final evaluation | Done |
+| 29 account features in a PostgreSQL materialised view; leakage and invariance tests | Done |
+| **Upload your own dataset** (CSV or Excel): preview, column profile, missing/duplicate/unusual values, column mapping, outcome definition, validation, isolated storage in PostgreSQL | Done |
+| Risk factors (information value, ranking power, tests), customer groups with 95% ranges, correlations, distributions, outliers, trends when a date exists | Done |
+| Logistic Regression, WoE points scorecard and LightGBM; calibration; single-use Test evaluation with bootstrap ranges; frozen, hash-checked model bundle | Done |
+| Customer risk explanations (scorecard reasons, TreeSHAP contributions), risk-limit simulator, stress scenarios, data-change (PSI) monitoring, early warnings | Done |
+| Interface: Business Mode (default) and Analyst Mode, 9 business pages and 3 analyst tools | Done |
+
+## Two ways to use it
+
+* **Business Mode** (default) uses banking language: Loan Portfolio, Customer Groups, Risk Factors, Customer Risk Explanation, Compare Risk Models, Lending Risk Limit, Risk Monitoring, Data Health and Datasets. Headline figures open an explanation of what they mean, why they matter, what the result shows and what to look at next.
+* **Analyst Mode** (switch in the sidebar) keeps the technical names and adds Statistical Analysis, Model Validation, and Features and Leakage: cross-validation folds, ROC and precision-recall curves, calibration, coefficients, scorecard points, importance, PSI, partitions and lineage hashes.
+
+## Upload your own dataset
+
+Open **Datasets** in the sidebar and choose a CSV or Excel file with one row per loan or customer and a column that records default. The page shows what is in the file, suggests what each column is (risk factor, ID, outcome, date, sensitive, or do-not-use), and asks which outcome values mean default. Values such as "Current" can stay undecided: those rows are scored but never used to build or test the models. Columns recorded after the outcome (recoveries, total repaid) are excluded automatically when their names suggest it; check the rest.
+
+Press **Load the dataset and run all analyses**. The file goes into its own PostgreSQL table under a key that starts with `u_`, and its results go into their own folder. The UCI reference dataset is never changed. Analyses that need a field the file does not have (for example a trend without a date column) say why they are unavailable instead of guessing.
 
 ## Getting started on Windows 11
 
@@ -106,13 +117,19 @@ If your hash differs, tell me: the split is meant to be identical on every machi
 
 To try everything without the real file, use `python -m cri phase1 --synthetic`. The dashboard then shows a *Synthetic data* warning on every page.
 
-Then build the features and the Train-only segment analysis:
+Then build the features, the analyses and the models:
 
 ```powershell
 python -m cri phase2
 ```
 
 On the real file this prints `Train partition: 18,000 accounts, default rate 22.12% (95% CI 21.52% to 22.73%)` and the feature SQL hash `7d2b5c0ef704dd256b5ac6a5363145b9473055b9027f14a1a9c2c4a7b0488d19`. Both should match on every machine.
+
+```powershell
+python -m cri phase3
+```
+
+`phase3` runs the risk-factor analysis, trains the three models, evaluates them once on the held-back Test partition, scores every account and runs monitoring. It takes about a minute. On the real file it should report primary model LightGBM, risk limit 16.7%, and Test ROC-AUC LightGBM 0.779 (0.764 to 0.794), Logistic Regression 0.763, scorecard 0.759. If your figures differ, tell me. (The bundle's SHA-256 is printed too; it proves the saved models were not changed later, but it can differ between operating systems.)
 
 ### 6. Run the tests
 
@@ -141,6 +158,12 @@ Then open <http://localhost:8501>. Stop it with `Ctrl+C`.
 | `python -m cri features` | Rebuild the feature views in PostgreSQL |
 | `python -m cri eda` | Recompute the Train-only segment analysis |
 | `python -m cri phase2` | `features` then `eda` |
+| `python -m cri analyse` | Risk factors, customer groups and statistics (Train only) |
+| `python -m cri models` | Train and freeze the three models (a new run allows a new Test evaluation) |
+| `python -m cri evaluate` | Evaluate the frozen models once on Test |
+| `python -m cri explain` / `monitor` | Score every account / run monitoring and stress scenarios |
+| `python -m cri phase3` | `analyse`, `models`, `evaluate`, `explain`, `monitor` |
+| `python -m cri datasets` | List datasets; add `--dataset <key>` to any stage command to run it for an upload |
 | `python -m cri app` | Start the dashboard |
 | `python -m pytest` | Run all tests |
 
@@ -171,12 +194,19 @@ src/cri/               the Python package
   features.py             generated SQL: clean, monthly and feature views; feature catalogue
   partitions.py           the only way to read labels; refuses Test before final evaluation
   eda.py                  Train-only segment default rates with Wilson intervals
+  datasets.py             one Dataset description for specification files and uploads
+  onboarding.py, uploads.py  read, profile, map, validate and load uploaded files
+  binning.py, analysis.py risk factors, groups, correlations, distributions, outliers, trends
+  modeling.py             preprocessing, Logistic Regression, scorecard, LightGBM, calibration, frozen bundle
+  evaluation.py           single-use Test evaluation with bootstrap ranges
+  explain.py, monitoring.py  scores, reasons, contributions; PSI, stress, early warnings
+  pipeline.py             runs the stages in order (command line and Datasets page)
   synthetic.py            synthetic data in the source layout
   db.py, settings.py, logging_setup.py, artefacts.py, errors.py, cli.py
   ui/                     design tokens, components and page views
 app/main.py               Streamlit entry point and navigation
 app/static/fonts/         self-hosted Inter font (SIL Open Font License, see OFL.txt)
-app/modules/              one file per dashboard module
+app/modules/              one file per page; the page content is in src/cri/ui/views/
 tests/                    unit, integration (PostgreSQL 18) and dashboard tests
 docs/                     progress log and decision record
 ```

@@ -93,6 +93,7 @@ code {{ font-size: 0.84em; }}
   margin:1.5rem 0 0.55rem 0; padding-bottom:0.35rem; border-bottom:1px solid {BORDER}; }}
 .cri-section h3 {{ font-size:1.02rem; font-weight:650; margin:0; padding:0; }}
 .cri-section .aside {{ font-size:0.78rem; color:{INK_FAINT}; }}
+.cri-sub {{ font-size:0.8rem; font-weight:600; letter-spacing:0.02em; text-transform:uppercase; color:{INK_MUTED}; margin:0.4rem 0 0.5rem 0; }}
 .cri-caption {{ font-size:0.84rem; color:{INK_MUTED}; margin:0 0 0.6rem 0; line-height:1.45; }}
 
 /* KPI strip: one bordered row, cells separated by rules (not a wall of cards) */
@@ -159,6 +160,29 @@ table.cri-table .wrap {{ min-width:16rem; }}
 .cri-legend span {{ display:inline-flex; align-items:center; gap:0.35rem; }}
 a.cri-link {{ color:{ACCENT}; text-decoration:none; font-weight:600; }}
 a.cri-link:hover {{ text-decoration:underline; }}
+
+/* findings and explanations */
+.cri-findings {{ border:1px solid {BORDER}; border-radius:8px; padding:0.7rem 1rem 0.55rem 1rem; background:{SURFACE};
+  margin:0.2rem 0 0.4rem 0; }}
+.cri-findings .t {{ font-size:0.72rem; font-weight:650; letter-spacing:0.06em; text-transform:uppercase;
+  color:{INK_MUTED}; margin-bottom:0.35rem; }}
+.cri-findings ul {{ list-style:none; margin:0; padding:0; }}
+.cri-findings li {{ display:flex; gap:0.6rem; font-size:0.88rem; line-height:1.45; padding:0.28rem 0;
+  border-top:1px solid #f0f2f5; }}
+.cri-findings li:first-child {{ border-top:none; }}
+.cri-findings .mk {{ flex:none; width:1rem; text-align:center; font-size:0.8rem; padding-top:0.1rem; }}
+.cri-findings b {{ font-weight:650; color:{INK}; }}
+.cri-explain-grid {{ display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:0.7rem; }}
+.cri-explain {{ border:1px solid {BORDER}; border-radius:6px; padding:0.6rem 0.8rem; background:{SURFACE}; }}
+.cri-explain .h {{ font-size:0.8rem; color:{INK_MUTED}; font-weight:600; margin-bottom:0.3rem; }}
+.cri-explain .h b {{ color:{INK}; margin-left:0.3rem; }}
+.cri-explain dl {{ margin:0; display:grid; grid-template-columns: 8.2rem 1fr; gap:0.2rem 0.6rem; font-size:0.82rem; }}
+.cri-explain dt {{ color:{INK_FAINT}; font-weight:600; }}
+.cri-explain dd {{ margin:0; color:{INK}; line-height:1.4; }}
+.cri-note {{ font-size:0.8rem; color:{INK_MUTED}; margin:0.1rem 0 0.4rem 0; line-height:1.45; }}
+.cri-mode {{ display:inline-block; font-size:0.66rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase;
+  padding:0.05rem 0.4rem; border-radius:3px; background:#e9f1fc; color:#1b4f8f; margin-left:0.5rem;
+  vertical-align:4px; }}
 
 /* Streamlit widgets: quieter tabs, consistent spacing */
 [data-testid="stTabs"] button[role="tab"] p {{ font-size:0.86rem; font-weight:600; }}

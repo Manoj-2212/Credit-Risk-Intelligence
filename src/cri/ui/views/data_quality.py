@@ -1,4 +1,4 @@
-"""Module 1: Data Quality. Which columns are unreliable, and what was done about them?"""
+"""Data Health (Business) / Data Quality (Analyst): can the data behind these results be trusted?"""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ SEVERITY_LABEL = {k: theme.STATUS[k]["label"] for k in SEVERITY_ORDER}
 
 
 def render() -> None:
-    ctx, mod = start_page("data_quality")
+    ctx, mod = start_page("data_health")
     ingest = ctx.stage("ingest")
     if not ingest:
         ui.empty_state("data-quality results", ["ingest"],
@@ -132,6 +132,10 @@ def _profile(ctx: Context, profile: pd.DataFrame | None) -> None:
 
 
 def _codes(ctx: Context, codes: pd.DataFrame | None) -> None:
+    if ctx.ds.kind == "uploaded":
+        ui.unavailable("Coded-value frequencies", "Coded values (numbers that stand for categories) are declared "
+                       "only in a dataset specification. The column profile tab shows every uploaded column's values.")
+        return
     if codes is None or codes.empty:
         ui.empty_state("coded-value frequencies", ["ingest"])
         return
@@ -158,6 +162,8 @@ def _codes(ctx: Context, codes: pd.DataFrame | None) -> None:
 def _grouping(ctx: Context, data: pd.DataFrame) -> None:
     """How each code is grouped for the feature views (from the dataset specification)."""
     codeset_name = None
+    if ctx.spec is None:
+        return
     for column in data["column"].unique():
         try:
             codeset_name = ctx.spec.column(column).codeset
