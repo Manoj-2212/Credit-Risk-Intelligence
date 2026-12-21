@@ -18,14 +18,13 @@ Commands
   phase3       analyse + models + evaluate + explain + monitor + robustness
   datasets     list datasets (built-in and uploaded)
   status       show which pipeline stages have produced output
-  app          start the Streamlit dashboard (earlier interface)
   serve        start the web application (API + React interface) on http://127.0.0.1:8000
+  app          same as serve
 """
 
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 from pathlib import Path
 
@@ -216,12 +215,6 @@ def cmd_datasets(args, settings) -> int:
     return 0
 
 
-def cmd_app(args, settings) -> int:
-    entry = settings.root / "app" / "main.py"
-    return subprocess.call([sys.executable, "-m", "streamlit", "run", str(entry), *args.streamlit_args],
-                           cwd=settings.root)
-
-
 def cmd_serve(args, settings) -> int:
     import uvicorn
 
@@ -272,13 +265,11 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--dataset", help="dataset key (default: the active dataset)")
         p.set_defaults(func=cmd_stage)
     sub.add_parser("datasets", help="list datasets").set_defaults(func=cmd_datasets)
-    p = sub.add_parser("app", help="start the dashboard")
-    p.add_argument("streamlit_args", nargs=argparse.REMAINDER)
-    p.set_defaults(func=cmd_app)
-    p = sub.add_parser("serve", help="start the web application")
-    p.add_argument("--host", default="127.0.0.1", help="interface to listen on (default: this computer only)")
-    p.add_argument("--port", type=int, default=8000)
-    p.set_defaults(func=cmd_serve)
+    for name in ("serve", "app"):
+        p = sub.add_parser(name, help="start the web application" if name == "serve" else "same as serve")
+        p.add_argument("--host", default="127.0.0.1", help="interface to listen on (default: this computer only)")
+        p.add_argument("--port", type=int, default=8000)
+        p.set_defaults(func=cmd_serve)
     return parser
 
 

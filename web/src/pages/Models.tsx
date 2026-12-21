@@ -1,6 +1,6 @@
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis, Bar, BarChart, ReferenceLine } from "recharts";
 import NeedsRun from "../components/NeedsRun";
-import { axis, Badge, Card, ChartTip, dec, Kpi, Loading, MODEL_COLOR, MODEL_NAME, PageHead, pct, useApp, useResult } from "../lib";
+import { axis, Badge, Card, ChartTip, dec, Kpi, Loading, MODEL_COLOR, MODEL_NAME, PageHead, pct, useApp, useResult, legendOrder } from "../lib";
 
 const MODELS = ["lightgbm", "logistic", "scorecard"];
 
@@ -66,7 +66,7 @@ export default function Models() {
                       <XAxis type="number" dataKey="x" domain={[0, 1]} {...axis} tickFormatter={(v) => dec(v, 2)} ticks={[0, 0.25, 0.5, 0.75, 1]} />
                       <YAxis type="number" dataKey="y" domain={[0, 1]} {...axis} width={40} tickFormatter={(v) => dec(v, 2)} ticks={[0, 0.25, 0.5, 0.75, 1]} />
                       <Tooltip content={<ChartTip title={(r: any) => `${xl} ${dec(r.x, 2)}`} fmt={(v: number) => dec(v, 3)} />} />
-                      <Legend iconType="plainline" wrapperStyle={{ fontSize: 12 }} />
+                      <Legend iconType="plainline" {...legendOrder([MODEL_NAME.lightgbm[1], MODEL_NAME.logistic[1], MODEL_NAME.scorecard[1]])} />
                       {k === "roc" && <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 1, y: 1 }]} stroke="var(--border-strong)" strokeDasharray="4 4" />}
                       {curve(k).map(({ m, rows }) => <Line key={m} data={rows} dataKey="y" name={MODEL_NAME[m][1]} stroke={MODEL_COLOR[m]} strokeWidth={2} dot={false} />)}
                     </LineChart>
@@ -87,7 +87,7 @@ export default function Models() {
                     <ZAxis range={[50, 50]} />
                     <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 1, y: 1 }]} stroke="var(--border-strong)" strokeDasharray="4 4" />
                     <Tooltip content={<ChartTip title={(r: any) => `${MODEL_NAME[r.model][1]}, group ${r.bin}`} fmt={(v: number) => pct(v)} />} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Legend {...legendOrder([MODEL_NAME.lightgbm[1], MODEL_NAME.logistic[1], MODEL_NAME.scorecard[1]])} />
                     {relRows.map(({ m, rows }) => <Scatter key={m} data={rows} name={MODEL_NAME[m][1]} fill={MODEL_COLOR[m]} line={{ stroke: MODEL_COLOR[m], strokeWidth: 1.5 }} />)}
                   </ScatterChart>
                 </ResponsiveContainer>
@@ -98,7 +98,7 @@ export default function Models() {
                 <ResponsiveContainer>
                   <BarChart data={impRows} layout="vertical" margin={{ left: 4, right: 24 }}>
                     <XAxis type="number" {...axis} tickFormatter={(v) => pct(v, 0)} />
-                    <YAxis type="category" dataKey="label" width={220} {...axis} tick={{ fontSize: 11.5 }} />
+                    <YAxis type="category" dataKey="label" width={250} {...axis} tick={{ fontSize: 11.5 }} />
                     <Tooltip cursor={{ fill: "var(--surface-3)" }} content={<ChartTip fmt={(v: number) => pct(v)} />} />
                     <Bar dataKey="share" name="Share" fill="var(--m-lightgbm)" radius={4} barSize={14} />
                   </BarChart>

@@ -93,6 +93,36 @@ class DatasetView:
     def label(self, feature: str) -> str:
         return self.ds.label_of(feature)
 
+    def findings(self) -> pd.DataFrame | None:
+        """Data-quality findings as shown to users. Undocumented codes that the dataset specification
+        already lists, with a recorded treatment, are known and handled: they are shown as notes,
+        not warnings. Anything the specification does not expect keeps its severity."""
+        dq = self.frame("dq/findings.parquet")
+        if dq is None:
+            return None
+        known = (dq["check_id"] == "codes.undocumented") & (dq["severity"] == "warning") & \
+            dq["treatment"].fillna("").astype(str).str.len().gt(0)
+        dq = dq.copy()
+        dq.loc[known, "severity"] = "info"
+        dq.loc[known, "title"] = "Known undocumented codes (handled)"
+        return dq
+
+    def with_missing_wording(self, frame: pd.DataFrame) -> pd.DataFrame:
+        """Replace the generic "Not recorded" group with what an empty value means for that feature
+        (for example "No serious delay in 6 months"), where the dataset says so."""
+        from cri.binning import MISSING
+
+        words = self.ds.meta.get("missing_labels") or {}
+        cols = [c for c in ("bin", "highest_bin", "lowest_bin", "level") if c in frame.columns]
+        if not words or "feature" not in frame.columns or not cols:
+            return frame
+        frame = frame.copy()
+        for c in cols:
+            hit = (frame[c].astype(str) == MISSING) & frame["feature"].isin(list(words))
+            if hit.any():
+                frame.loc[hit, c] = frame.loc[hit, "feature"].map(words)
+        return frame
+
     def level_names(self) -> dict[str, str]:
         from cri.analysis import level_names
         try:
@@ -209,18 +239,51 @@ class DatasetView:
         values = sub.to_numpy(dtype=float)
         order = np.argsort(-np.nan_to_num(values, nan=-np.inf), axis=1)[:, :n]
         labels = np.array([self.label(str(c)) for c in sub.columns], dtype=object)
+        fv = self.frame("explain/feature_values.parquet")
+        fv = fv.set_index("entity_id") if fv is not None else None
+        names = self.level_names() if fv is not None else {}
         out = {}
         for eid, idx, vals in zip(sub.index, order, values):
-            out[eid] = [labels[j] for j in idx if vals[j] > 0]
+            reasons = []
+            for j in idx:
+                if vals[j] <= 0:
+                    continue
+                col = sub.columns[j]
+                if fv is not None and eid in fv.index and col in fv.columns:
+                    reasons.append(f"{labels[j]}: {self.value_text(col, fv.at[eid, col], names)}")
+                else:
+                    reasons.append(labels[j])
+            out[eid] = reasons
         return out
+
+    _SHARE_HINTS = ("ratio", "utilisation", "_rel_", "paid_to_")
+
+    def value_text(self, feature: str, v, names: dict | None = None) -> str:
+        """A feature value in words: level names, the dataset's wording for empty values, shares as %."""
+        v = clean(v)
+        if v is None:
+            return (self.ds.meta.get("missing_labels") or {}).get(feature, "not recorded")
+        if isinstance(v, str):
+            return (names or {}).get(v, v)
+        if isinstance(v, bool):
+            return "yes" if v else "no"
+        if any(h in feature for h in self._SHARE_HINTS):
+            return f"{v * 100:.0f}%"
+        if feature == self.ds.business.get("exposure") or feature == "credit_limit":
+            return f"{self.ds.currency} {v:,.0f}".strip()
+        if feature.startswith("months_since") and v == 0:
+            return "0 (this month)"
+        return f"{v:,.0f}" if float(v).is_integer() else f"{v:,.2f}"
 
     def watchlist(self, *, band: str | None = None, flagged: bool | None = None, q: str | None = None,
                   partition: str | None = None, sort: str = "pd", desc: bool = True, offset: int = 0,
-                  limit: int = 50) -> dict:
+                  limit: int = 50, top: int | None = None) -> dict:
+        """Customers ranked for review. `top` keeps only the N highest chances of default (a review
+        queue sized to the team's capacity); other filters apply within it."""
         s = self.scores()
         if s is None:
             return {"total": 0, "rows": []}
-        frame = s
+        frame = s.sort_values(["pd", "entity_id"], ascending=[False, True]).head(top) if top else s
         if band:
             frame = frame[frame["risk_band"] == band]
         if flagged is not None:
@@ -335,6 +398,8 @@ class DatasetView:
     def alerts(self) -> list[dict]:
         out = []
         w = self.frame("monitoring/warnings.parquet")
+        if w is not None:   # the data-health count is recomputed below from the findings as shown
+            w = w[w["area"] != "Data health"]
         for r in records(w):
             out.append({**r, "source": "Monitoring"})
         psi = self.frame("monitoring/psi_partitions.parquet")
@@ -346,7 +411,7 @@ class DatasetView:
                             "detail": f"Distribution changed between groups (stability index {r.psi:.2f})",
                             "action": "Check whether recent customers differ from the ones the model learned from",
                             "source": "Monitoring"})
-        dq = self.frame("dq/findings.parquet")
+        dq = self.findings()
         if dq is not None:
             bad = dq[dq["severity"].isin(["error", "warning"])]
             for title, g in bad.groupby("title", sort=False):

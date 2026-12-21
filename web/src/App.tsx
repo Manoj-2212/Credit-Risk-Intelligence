@@ -5,7 +5,7 @@ import {
   LayoutDashboard, ListChecks, Loader2, Moon, PanelLeftClose, PanelLeftOpen, Play, Scale, Search, ShieldCheck,
   SlidersHorizontal, Sun, Table2, TrendingUp, Upload, User, Users,
 } from "lucide-react";
-import { api, AppProvider, useApp, type Mode } from "./lib";
+import { api, AppProvider, useApp, withArticle, type Mode } from "./lib";
 import Portfolio from "./pages/Portfolio";
 import Watchlist from "./pages/Watchlist";
 import Customer from "./pages/Customer";
@@ -50,7 +50,7 @@ const NAV: Record<Mode, { group: string; items: NavItem[] }[]> = {
       { to: "/analyst/models", label: "Model comparison", icon: <BarChart3 size={17} /> },
       { to: "/analyst/validation", label: "Validation and leakage", icon: <ShieldCheck size={17} /> },
       { to: "/analyst/monitoring", label: "Monitoring and stress", icon: <Activity size={17} /> },
-      { to: "/analyst/fairness", label: "Fairness and robustness", icon: <Scale size={17} /> },
+      { to: "/analyst/fairness", label: "Fairness checks", icon: <Scale size={17} /> },
     ] },
     { group: "Analysis", items: [
       { to: "/analyst/statistics", label: "Factor statistics", icon: <FlaskConical size={17} /> },
@@ -147,7 +147,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
       <div className="palette" role="dialog" aria-label="Quick search" onMouseDown={(e) => e.stopPropagation()}>
         <div className="palette-in">
           <Search size={17} className="muted" />
-          <input ref={input} value={q} placeholder={`Search pages, datasets, or type a ${ds?.entity || "customer"} ID…`}
+          <input ref={input} value={q} placeholder={`Search pages, datasets, or type ${withArticle(ds?.entity || "customer")} ID…`}
             onChange={(e) => { setQ(e.target.value); setSel(0); }}
             onKeyDown={(e) => {
               if (e.key === "Escape") onClose();
@@ -192,7 +192,7 @@ function ModelChip() {
   if (!ds?.model) return null;
   const when = ds.stages?.monitoring?.updated_at || ds.stages?.models?.updated_at;
   return (
-    <span className="small muted row" style={{ gap: 6 }} title={`Model bundle ${ds.model.sha256}`}>
+    <span className="small muted row model-chip" style={{ gap: 6, whiteSpace: "nowrap" }} title={`Model bundle ${ds.model.sha256}`}>
       <ShieldCheck size={14} />
       {mode === "analyst" ? ds.model.primary_name[1] : ds.model.primary_name[0]} · limit {(ds.model.risk_limit * 100).toFixed(1)}%
       {when && <> · updated {new Date(when).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</>}
@@ -201,7 +201,7 @@ function ModelChip() {
 }
 
 function Topbar({ onSearch }: { onSearch: () => void }) {
-  const { datasets, key, setKey, theme, setTheme } = useApp();
+  const { datasets, key, setKey, theme, setTheme, ds } = useApp();
   const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
   return (
     <header className="topbar">
@@ -210,6 +210,7 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
         {datasets.map((d) => <option key={d.key} value={d.key}>{d.name}{d.kind === "uploaded" ? " (uploaded)" : ""}</option>)}
       </select>
       <RunStatus />
+      {ds?.source_kind === "synthetic" && <span className="badge warn" title="Generated data in the source layout, for development only"><AlertTriangle size={12} />Synthetic data: not real results</span>}
       <div className="spacer" />
       <ModelChip />
       <button className="search-btn" onClick={onSearch} aria-label="Quick search">
