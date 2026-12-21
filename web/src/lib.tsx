@@ -239,8 +239,78 @@ export const Badge = ({ tone = "neutral", children }: { tone?: string; children:
 export const BandBadge = ({ band }: { band: string }) =>
   <Badge tone={BAND_TONE[band] || "neutral"}><span className="dot" style={{ background: BAND_COLOR[band] }} />{band}</Badge>;
 
+export function Skeleton({ rows = 3, kpis = false }: { rows?: number; kpis?: boolean }) {
+  return (
+    <div className="skel-wrap" aria-busy="true" aria-label="Loading">
+      {kpis && <div className="grid g-4" style={{ marginBottom: 16 }}>{[0, 1, 2, 3].map((i) => <div key={i} className="card skel-card"><div className="skel w40" /><div className="skel h28 w60" /><div className="skel w80" /></div>)}</div>}
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="card skel-card" style={{ marginBottom: 16 }}>
+          <div className="skel w30" /><div className="skel h120" /><div className="skel w70" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Loading() {
-  return <div className="empty"><Loader2 className="spin" size={22} /></div>;
+  return <Skeleton rows={2} />;
+}
+
+export function SkeletonRows({ n = 8 }: { n?: number }) {
+  return (
+    <div style={{ padding: "8px 16px" }} aria-busy="true">
+      {Array.from({ length: n }).map((_, i) => <div key={i} className="skel-line"><div className="skel w20" /><div className="skel w50" /><div className="skel w15" /></div>)}
+    </div>
+  );
+}
+
+export function InlineLoading() {
+  return <div className="empty" style={{ padding: 24 }}><Loader2 className="spin" size={20} /></div>;
+}
+
+/** Half-circle gauge for a probability, with the bands as coloured arcs and a marker at the risk limit. */
+export function RiskGauge({ value, limit, band }: { value: number; limit?: number | null; band: string }) {
+  const R = 86, cx = 100, cy = 100, W = 14;
+  const pt = (p: number, r = R) => {
+    const a = Math.PI * (1 - Math.max(0, Math.min(1, p)));
+    return [cx + r * Math.cos(a), cy - r * Math.sin(a)];
+  };
+  const arc = (a: number, b: number) => {
+    const [x1, y1] = pt(a), [x2, y2] = pt(b);
+    return `M ${x1} ${y1} A ${R} ${R} 0 0 1 ${x2} ${y2}`;
+  };
+  // the gauge reads 0–60%, where nearly all predictions sit; values above it pin to the end
+  const SCALE = 0.6;
+  const s = (p: number) => Math.min(p, SCALE) / SCALE;
+  const segs = [["Low", 0, 0.1], ["Moderate", 0.1, 0.2], ["High", 0.2, 0.4], ["Very high", 0.4, SCALE]] as const;
+  const [nx, ny] = pt(s(value), R - 26);
+  const [lx1, ly1] = pt(s(limit ?? 0), R - W / 2 - 4), [lx2, ly2] = pt(s(limit ?? 0), R + W / 2 + 4);
+  return (
+    <svg viewBox="0 0 200 118" className="gauge" role="img" aria-label={`Chance of default ${pct(value)}, band ${band}`}>
+      <path d={arc(0, 1)} stroke="var(--surface-3)" strokeWidth={W} fill="none" strokeLinecap="round" />
+      {segs.map(([b, a, z]) => <path key={b} d={arc(s(a) + 0.004, s(z) - 0.004)} stroke={BAND_COLOR[b]} strokeWidth={W} fill="none" opacity={b === band ? 1 : 0.28} />)}
+      {limit !== undefined && limit !== null && <line x1={lx1} y1={ly1} x2={lx2} y2={ly2} stroke="var(--text)" strokeWidth={2} />}
+      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="var(--text)" strokeWidth={3} strokeLinecap="round" />
+      <circle cx={cx} cy={cy} r={6} fill="var(--text)" />
+      <text x={14} y={116} className="gauge-tick">0%</text>
+      <text x={186} y={116} className="gauge-tick" textAnchor="end">{pct(SCALE, 0)}+</text>
+    </svg>
+  );
+}
+
+/** Tiny bar histogram drawn in SVG; bars coloured by band. */
+export function MiniHist({ bins, limit, height = 64 }: { bins: { from: number; to: number; accounts: number; band: string }[]; limit?: number | null; height?: number }) {
+  const max = Math.max(1, ...bins.map((b) => b.accounts));
+  const n = bins.length, w = 100 / n;
+  return (
+    <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" className="mini-hist" style={{ height }}>
+      {bins.map((b, i) => {
+        const h = (b.accounts / max) * (height - 2);
+        return <rect key={i} x={i * w + 0.4} y={height - h} width={w - 0.8} height={h} rx={0.8} fill={BAND_COLOR[b.band]}><title>{`${pct(b.from, 0)}–${pct(b.to, 0)}: ${num(b.accounts)}`}</title></rect>;
+      })}
+      {limit !== undefined && limit !== null && <line x1={limit * 100} x2={limit * 100} y1={0} y2={height} stroke="currentColor" strokeWidth={0.6} strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />}
+    </svg>
+  );
 }
 
 export function Empty({ title, children, icon }: { title: string; children?: ReactNode; icon?: ReactNode }) {

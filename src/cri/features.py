@@ -155,16 +155,17 @@ def _q(identifier: str) -> str:
     return '"' + identifier.replace('"', '""') + '"'
 
 
-def object_names(spec: DatasetSpec) -> dict[str, str]:
-    k = spec.key
+def object_names(spec: DatasetSpec, suffix: str = "") -> dict[str, str]:
+    """Names of the feature objects. A suffix gives a separate set (robustness variants)."""
+    k = spec.key + suffix
     return {"clean": f'clean.{_q(k)}', "monthly": f'clean.{_q(k + "_monthly")}',
             "features": f'features.{_q(k + "_client")}', "audit": f'features.{_q(k + "_audit")}'}
 
 
-def build_sql(spec: DatasetSpec) -> list[tuple[str, str]]:
+def build_sql(spec: DatasetSpec, suffix: str = "") -> list[tuple[str, str]]:
     """Return (label, statement) pairs in build order."""
     m = _mapping(spec)
-    names = object_names(spec)
+    names = object_names(spec, suffix)
     raw = f'raw.{_q(spec.raw_table)}'
     idc, target = _q(spec.id_column), _q(spec.target_column)
     thr = m["threshold"]
@@ -268,7 +269,7 @@ SELECT c.{idc} AS entity_id,
 FROM {names['clean']} c
 JOIN agg a ON a.entity_id = c.{idc}"""
 
-    index_sql = (f"CREATE UNIQUE INDEX {_q(spec.key + '_client_entity_uq')} "
+    index_sql = (f"CREATE UNIQUE INDEX {_q(spec.key + suffix + '_client_entity_uq')} "
                  f"ON {names['features']} (entity_id)")
 
     # 4. audit view: sensitive attributes, never joined into model features --------
@@ -289,8 +290,8 @@ JOIN agg a ON a.entity_id = c.{idc}"""
             ("feature index", index_sql), ("audit view", audit_sql)]
 
 
-def drop_sql(spec: DatasetSpec) -> list[str]:
-    names = object_names(spec)
+def drop_sql(spec: DatasetSpec, suffix: str = "") -> list[str]:
+    names = object_names(spec, suffix)
     return [f"DROP VIEW IF EXISTS {names['audit']}",
             f"DROP MATERIALIZED VIEW IF EXISTS {names['features']}",
             f"DROP VIEW IF EXISTS {names['monthly']}",
@@ -309,13 +310,13 @@ def sql_hash(spec: DatasetSpec) -> str:
 # --------------------------------------------------------------------------------
 # Build
 # --------------------------------------------------------------------------------
-def create_feature_objects(conn: psycopg.Connection, spec: DatasetSpec) -> None:
+def create_feature_objects(conn: psycopg.Connection, spec: DatasetSpec, suffix: str = "") -> None:
     with conn.transaction():
-        for stmt in drop_sql(spec):
+        for stmt in drop_sql(spec, suffix):
             conn.execute(stmt)
-        for _, stmt in build_sql(spec):
+        for _, stmt in build_sql(spec, suffix):
             conn.execute(stmt)
-        conn.execute(f"ANALYZE {object_names(spec)['features']}")
+        conn.execute(f"ANALYZE {object_names(spec, suffix)['features']}")
 
 
 def read_features(conn: psycopg.Connection, spec: DatasetSpec) -> pd.DataFrame:

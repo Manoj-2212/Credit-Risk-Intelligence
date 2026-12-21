@@ -15,7 +15,7 @@ Commands
   evaluate     the single, guarded evaluation on the Test partition
   explain      score every account and prepare explanations
   monitor      changes in customer data, early warnings, stress scenarios
-  phase3       analyse + models + evaluate + explain + monitor
+  phase3       analyse + models + evaluate + explain + monitor + robustness
   datasets     list datasets (built-in and uploaded)
   status       show which pipeline stages have produced output
   app          start the Streamlit dashboard (earlier interface)
@@ -145,7 +145,8 @@ def cmd_status(args, settings) -> int:
     spec = load_spec(settings.dataset_spec_path())
     stages = artefacts.read_manifest(settings.dataset_artefacts(spec.key)).get("stages", {})
     print(f"Dataset: {spec.name} ({spec.key})")
-    for stage in ("ingest", "split", "features", "eda", "analysis", "models", "evaluation", "explain", "monitoring"):
+    for stage in ("ingest", "split", "features", "eda", "analysis", "models", "evaluation", "explain", "monitoring",
+                  "robustness"):
         rec = stages.get(stage)
         if not rec:
             print(f"  {stage:<10} not run")
@@ -166,8 +167,8 @@ def cmd_stage(args, settings) -> int:
     ds = _ds(args, settings)
     db = load_database_settings(settings.root)
     steps = {"analyse": ["analysis"], "models": ["models"], "evaluate": ["evaluation"], "explain": ["explain"],
-             "monitor": ["monitoring"],
-             "phase3": ["analysis", "models", "evaluation", "explain", "monitoring"]}[args.command]
+             "monitor": ["monitoring"], "robustness": ["robustness"],
+             "phase3": ["analysis", "models", "evaluation", "explain", "monitoring", "robustness"]}[args.command]
     for step in steps:
         out = run_step(step, settings, db, ds)
         _report(step, out, ds)
@@ -200,6 +201,9 @@ def _report(step: str, out: dict, ds) -> None:
     elif step == "monitoring":
         w = out["warnings"]
         print(f"Monitoring: {int(w['severity'].isin(['error', 'warning']).sum())} early warnings")
+    elif step == "robustness":
+        for r in out["checks"].itertuples():
+            print(f"  [{r.severity}] {r.area}: {r.title}")
 
 
 def cmd_datasets(args, settings) -> int:
@@ -262,7 +266,8 @@ def build_parser() -> argparse.ArgumentParser:
                             ("evaluate", "single guarded evaluation on Test"),
                             ("explain", "score every account and prepare explanations"),
                             ("monitor", "changes in customer data, warnings and stress scenarios"),
-                            ("phase3", "analyse, models, evaluate, explain, monitor")):
+                            ("robustness", "fairness audit, feature-set and payment-alignment checks"),
+                            ("phase3", "analyse, models, evaluate, explain, monitor, robustness")):
         p = sub.add_parser(name, help=help_text)
         p.add_argument("--dataset", help="dataset key (default: the active dataset)")
         p.set_defaults(func=cmd_stage)

@@ -5,7 +5,7 @@ import { Card, useApp } from "../lib";
 const STAGE_WORDS: Record<string, string> = {
   ingest: "loading the data", split: "dividing the data", analysis: "the customer and factor analysis",
   models: "model training", evaluation: "the held-back test", explain: "scoring every customer",
-  monitoring: "monitoring and stress tests",
+  monitoring: "monitoring and stress tests", robustness: "the fairness and robustness checks",
 };
 
 /** Shown instead of a page's content until the stages it needs have run. Returns null when ready. */

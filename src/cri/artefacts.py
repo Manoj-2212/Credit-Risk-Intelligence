@@ -85,22 +85,24 @@ def remove_stage_outputs(base: Path, stage: str, relatives: list[str]) -> None:
 
 # Pipeline stages. A stage's outputs live in the folders listed; rerunning a stage makes
 # the stages that depend on it stale, so their outputs and manifest entries are removed.
-STAGE_ORDER = ("ingest", "split", "features", "eda", "analysis", "models", "evaluation", "explain", "monitoring")
-_MODEL_CHAIN = ["models", "evaluation", "explain", "monitoring"]
+STAGE_ORDER = ("ingest", "split", "features", "eda", "analysis", "models", "evaluation", "explain", "monitoring",
+               "robustness")
+_MODEL_CHAIN = ["models", "evaluation", "explain", "monitoring", "robustness"]
 DEPENDENTS = {
     "ingest": list(STAGE_ORDER[1:]),
     "split": ["eda", "analysis", *_MODEL_CHAIN],
     "features": ["eda", "analysis", *_MODEL_CHAIN],
     "eda": [],
     "analysis": [],
-    "models": ["evaluation", "explain", "monitoring"],
+    "models": ["evaluation", "explain", "monitoring", "robustness"],
     "evaluation": ["monitoring"],
     "explain": [],
     "monitoring": [],
+    "robustness": [],
 }
 STAGE_DIRS = {"split": ["split"], "features": ["features"], "eda": ["eda"], "analysis": ["analysis"],
               "models": ["models"], "evaluation": ["evaluation"], "explain": ["explain"],
-              "monitoring": ["monitoring"]}
+              "monitoring": ["monitoring"], "robustness": ["robustness"]}
 
 
 def invalidate_after(base: Path, stage: str) -> None:

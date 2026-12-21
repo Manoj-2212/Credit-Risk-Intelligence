@@ -37,7 +37,7 @@ def plan_steps(settings: Settings, key: str) -> list[str]:
             steps.append("features")
         if "eda" not in stages or "split" not in stages:
             steps.append("eda")
-    steps += ["analysis", "models", "evaluation", "explain", "monitoring"]
+    steps += ["analysis", "models", "evaluation", "explain", "monitoring", "robustness"]
     return steps
 
 
