@@ -108,3 +108,21 @@ def test_password_is_required_when_configured(client_and_base, monkeypatch):
     assert c.post("/api/login", json={"password": "wrong"}).status_code == 401
     assert c.post("/api/login", json={"password": "s3cret"}).status_code == 200
     assert c.get("/api/datasets").status_code == 200
+
+
+def test_view_only_copy_refuses_every_change(client_and_base, monkeypatch):
+    c, base = client_and_base
+    monkeypatch.setenv("CRI_READ_ONLY", "1")
+    monkeypatch.setenv("CRI_APP_PASSWORD", "s3cret")
+    assert c.post(f"/api/datasets/{KEY}/run").status_code == 401, "signing in still comes first"
+    assert c.post("/api/login", json={"password": "s3cret"}).status_code == 200
+    listing = c.get("/api/datasets").json()
+    assert listing["read_only"] is True
+    for method, path in (("POST", f"/api/datasets/{KEY}/run"), ("DELETE", f"/api/datasets/{KEY}"),
+                         ("POST", "/api/uploads"), ("POST", "/api/uploads/x/save")):
+        r = c.request(method, path)
+        assert r.status_code == 403 and "view-only" in r.json()["detail"], path
+    assert (base / "explain" / "scores.parquet").is_file()
+    assert c.get(f"/api/datasets/{KEY}/portfolio").status_code == 200
+    monkeypatch.delenv("CRI_READ_ONLY")
+    assert c.get("/api/datasets").json()["read_only"] is False

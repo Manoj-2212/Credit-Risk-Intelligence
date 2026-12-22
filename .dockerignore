@@ -1,0 +1,12 @@
+# Only what the Dockerfile copies is needed; secrets and local data must never enter the image.
+.env
+.git
+.venv
+venv
+data
+artefacts
+logs
+datasets/user
+web/node_modules
+**/__pycache__
+**/*.egg-info
