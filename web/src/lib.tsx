@@ -80,6 +80,7 @@ interface AppState {
   ds: DatasetSummary | null;
   job: Job | null; startRun: (key?: string) => Promise<void>; watchJob: (j: Job) => void;
   version: number;
+  readOnly: boolean;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -97,6 +98,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [key, setKeyState] = useState<string>(stored("cri.dataset", ""));
   const [job, setJob] = useState<Job | null>(null);
   const [version, setVersion] = useState(0);
+  const [readOnly, setReadOnly] = useState(false);
   const timer = useRef<number | null>(null);
 
   const setMode = (m: Mode) => { setModeState(m); localStorage.setItem("cri.mode", m); };
@@ -106,8 +108,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
   const refreshDatasets = useCallback(() => {
-    api<{ datasets: DatasetSummary[]; default: string }>("/api/datasets").then((r) => {
+    api<{ datasets: DatasetSummary[]; default: string; read_only: boolean }>("/api/datasets").then((r) => {
       setDatasets(r.datasets);
+      setReadOnly(r.read_only);
       setKeyState((k) => (r.datasets.some((d) => d.key === k) ? k : r.default));
     }).catch(() => undefined);
   }, []);
@@ -140,7 +143,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={{ mode, setMode, theme, setTheme, datasets, refreshDatasets, key, setKey, ds, job,
-      startRun, watchJob, version }}>
+      startRun, watchJob, version, readOnly }}>
       {children}
     </Ctx.Provider>
   );

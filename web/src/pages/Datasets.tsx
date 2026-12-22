@@ -8,7 +8,7 @@ const SEV: Record<string, [string, any]> = {
 };
 
 function DatasetList() {
-  const { datasets, key, setKey, startRun, refreshDatasets, job } = useApp();
+  const { datasets, key, setKey, startRun, refreshDatasets, job, readOnly } = useApp();
   const nav = useNavigate();
   const [confirm, setConfirm] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -31,7 +31,7 @@ function DatasetList() {
             <div className="row wrap" style={{ marginTop: 14, gap: 8 }}>
               {d.key !== key ? <button className="btn sm primary" onClick={() => { setKey(d.key); nav("/"); }}>Open</button>
                 : <Badge tone="info">Currently open</Badge>}
-              <button className="btn sm" disabled={!!running} onClick={() => { setKey(d.key); startRun(d.key).catch((e) => setErr(e.message)); }}><Play size={13} />{d.ready ? "Run again" : "Run all analyses"}</button>
+              {!readOnly && <button className="btn sm" disabled={!!running} onClick={() => { setKey(d.key); startRun(d.key).catch((e) => setErr(e.message)); }}><Play size={13} />{d.ready ? "Run again" : "Run all analyses"}</button>}
               {d.kind === "uploaded" && (confirm === d.key ? (
                 <>
                   <button className="btn sm danger" onClick={async () => {
@@ -272,11 +272,17 @@ function UploadWizard() {
 }
 
 export default function Datasets() {
+  const { readOnly } = useApp();
   return (
     <>
       <PageHead title="Datasets and uploads" sub="Switch between datasets, run the analyses, or add your own data. Every dataset gets the same checks, split, models and reports." />
       <DatasetList />
-      <div className="mt-l"><UploadWizard /></div>
+      <div className="mt-l">{readOnly ? (
+        <Card title="Upload a dataset" sub="Not available in this online copy.">
+          <p className="small">This online copy is view-only: you can explore every page, but not upload data or run the analyses again.
+            Both work when the app runs on your own computer.</p>
+        </Card>
+      ) : <UploadWizard />}</div>
     </>
   );
 }

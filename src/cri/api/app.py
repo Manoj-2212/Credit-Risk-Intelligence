@@ -30,6 +30,9 @@ from cri.errors import CRIError, DataValidationError
 from cri.settings import Settings, load_database_settings, load_settings
 
 PASSWORD_ENV = "CRI_APP_PASSWORD"
+READ_ONLY_ENV = "CRI_READ_ONLY"
+READ_ONLY_MESSAGE = ("This online copy is view-only. To upload data or run the analyses, "
+                     "use the app on your own computer.")
 COOKIE = "cri_session"
 
 
@@ -76,6 +79,10 @@ def _password() -> str | None:
     return os.environ.get(PASSWORD_ENV) or None
 
 
+def _read_only() -> bool:
+    return os.environ.get(READ_ONLY_ENV, "").strip().lower() in ("1", "true", "yes")
+
+
 def _token(password: str) -> str:
     return hmac.new(_SECRET, password.encode(), hashlib.sha256).hexdigest()
 
@@ -91,6 +98,10 @@ def create_app() -> FastAPI:
         if pw and path.startswith("/api/") and path not in ("/api/health", "/api/login"):
             if not hmac.compare_digest(request.cookies.get(COOKIE, ""), _token(pw)):
                 return JSONResponse({"detail": "Sign in required"}, status_code=401)
+        # A view-only copy has no database: refuse everything that would change data, before any
+        # upload is read. Signing in is the only write it needs.
+        if _read_only() and request.method not in ("GET", "HEAD", "OPTIONS") and path != "/api/login":
+            return JSONResponse({"detail": READ_ONLY_MESSAGE}, status_code=403)
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "same-origin")
@@ -124,7 +135,8 @@ def create_app() -> FastAPI:
     # -- datasets --------------------------------------------------------------------
     @app.get("/api/datasets")
     def datasets(settings: Settings = Depends(get_settings)):
-        return {"datasets": list_all(settings), "default": settings.active_dataset}
+        return {"datasets": list_all(settings), "default": settings.active_dataset,
+                "read_only": _read_only()}
 
     @app.get("/api/datasets/{key}")
     def dataset(key: str, settings: Settings = Depends(get_settings)):

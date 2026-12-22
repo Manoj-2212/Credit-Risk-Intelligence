@@ -4,7 +4,7 @@ A validation-first credit-risk analytics platform: a Python engine on PostgreSQL
 
 The platform is dataset-agnostic: each dataset is described by a specification file in `datasets/` (column mapping, types, roles, validation rules). The first dataset is the UCI **Default of Credit Card Clients** data (30,000 Taiwanese cardholders, April to September 2005, outcome in October 2005).
 
-> **Status: complete (Phases 1 to 6).** Data foundation, SQL features with leakage tests, three validated models, explanations, monitoring, a fairness and robustness audit, dataset upload, and a web interface with Business and Analyst modes. 98 automated tests (engine, database and API). See [docs/PROGRESS.md](docs/PROGRESS.md), the [model card](docs/MODEL_CARD.md) and the [limitations](docs/LIMITATIONS.md).
+> **Status: complete (Phases 1 to 6).** Data foundation, SQL features with leakage tests, three validated models, explanations, monitoring, a fairness and robustness audit, dataset upload, and a web interface with Business and Analyst modes. 99 automated tests (engine, database and API). See [docs/PROGRESS.md](docs/PROGRESS.md), the [model card](docs/MODEL_CARD.md) and the [limitations](docs/LIMITATIONS.md).
 >
 > It supports analytical decisions. It does not approve or decline real applications and claims no regulatory compliance.
 
@@ -266,10 +266,36 @@ docs/                     progress log, decision record, model card, limitations
 
 Data (`data/`), outputs (`artefacts/`), logs (`logs/`) and `.env` are never committed.
 
-## Deployment checklist
+## Put it online (free, view-only demo)
 
-The application is ready to run on one machine. Before putting it on a server that other people
-reach, do these steps; none of them needs code changes.
+The repository contains everything [Render](https://render.com) needs: a `Dockerfile` and a
+`render.yaml`. While the image is built, a temporary PostgreSQL 18 runs the full pipeline on the UCI
+data; the finished results are packed into the image, so the online copy needs no database.
+
+1. Sign in at <https://dashboard.render.com> with GitHub.
+2. Choose **New > Blueprint** and connect the `Credit-Risk-Intelligence` repository.
+3. When asked for `CRI_APP_PASSWORD`, type a long password. Visitors need it to sign in.
+4. Choose **Deploy Blueprint** and wait for the service to show **Live**. Its address ends in `.onrender.com`.
+
+Every later `git push` to `main` rebuilds and updates the online copy.
+
+What to expect on the free plan: the app sleeps after 15 minutes without visitors and takes about a
+minute to wake up; after a sleep everyone signs in again. The online copy is **view-only**
+(`CRI_READ_ONLY=1`): every page works, but uploads, new analysis runs and deletions are refused.
+Use the app on your own computer for those.
+
+To try the same image on your own computer first (Docker Desktop must be running):
+
+```powershell
+docker build -t cri-demo .
+docker run --rm -p 8080:8000 -e CRI_APP_PASSWORD=try-it-out cri-demo
+```
+
+Then open <http://localhost:8080>. Press Ctrl+C to stop.
+
+## Running the full app on a server
+
+To offer uploads online as well, run the normal setup on a server you control:
 
 1. **Password.** Set `CRI_APP_PASSWORD` in `.env`. Without it the server refuses to listen on the
    network.
