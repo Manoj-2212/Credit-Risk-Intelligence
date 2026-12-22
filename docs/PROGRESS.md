@@ -187,3 +187,4 @@ Everything not listed above is unchanged from v3.
 - 2026-12-21: Phase 6 documentation (model card, limitations, README); project complete; pushed.
 - 2026-12-21: React + FastAPI interface (D34–D37), then Phase 5 (fairness, feature sets, A1) and the interface upgrade (D38–D42); 182 tests passing; pushed.
 - 2026-12-21: Product transformation (Manoj's request): built uploads, analysis, three models, explanations, monitoring and the two-mode interface; 171 tests passing; pushed.
+- 2026-12-22: Online demo prepared: Dockerfile, render.yaml and a view-only mode (D47); 99 tests passing.
