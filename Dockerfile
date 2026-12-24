@@ -45,7 +45,8 @@ COPY web/dist web/dist
 # The app runs as an ordinary user, so the results must belong to it.
 COPY --from=results --chown=cri /app/artefacts artefacts
 USER cri
-ENV CRI_READ_ONLY=1 PYTHONUNBUFFERED=1 PORT=8000
+ENV CRI_READ_ONLY=1 CRI_PUBLIC_DEMO=1 PYTHONUNBUFFERED=1 PORT=8000
 EXPOSE 8000
-# The host sets PORT and CRI_APP_PASSWORD. Without a password the server refuses to start.
+# The host sets PORT. This copy is view-only and holds only the public UCI data, so it is open to
+# everyone. To ask for a password, set CRI_PUBLIC_DEMO=0 and CRI_APP_PASSWORD on the host.
 CMD ["sh", "-c", "exec python -m cri serve --host 0.0.0.0 --port \"$PORT\""]

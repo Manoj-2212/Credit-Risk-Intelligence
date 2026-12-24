@@ -218,7 +218,10 @@ def cmd_datasets(args, settings) -> int:
 def cmd_serve(args, settings) -> int:
     import uvicorn
 
-    if args.host not in ("127.0.0.1", "localhost") and not __import__("os").environ.get("CRI_APP_PASSWORD"):
+    from cri.api.app import is_public_demo
+
+    if (args.host not in ("127.0.0.1", "localhost") and not is_public_demo()
+            and not __import__("os").environ.get("CRI_APP_PASSWORD")):
         print("Refusing to listen on the network without a password. Set CRI_APP_PASSWORD in .env, "
               "or leave --host at 127.0.0.1 (this computer only).", file=sys.stderr)
         return 2

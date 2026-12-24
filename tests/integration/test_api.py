@@ -110,6 +110,18 @@ def test_password_is_required_when_configured(client_and_base, monkeypatch):
     assert c.get("/api/datasets").status_code == 200
 
 
+def test_public_demo_needs_no_password_but_only_when_view_only(client_and_base, monkeypatch):
+    c, _ = client_and_base
+    monkeypatch.setenv("CRI_APP_PASSWORD", "s3cret")
+    monkeypatch.setenv("CRI_PUBLIC_DEMO", "1")
+    c.cookies.clear()
+    assert c.get("/api/datasets").status_code == 401, "a copy that can be changed stays protected"
+    monkeypatch.setenv("CRI_READ_ONLY", "1")
+    assert c.get("/api/health").json()["auth_required"] is False
+    assert c.get("/api/datasets").status_code == 200
+    assert c.post(f"/api/datasets/{KEY}/run").status_code == 403
+
+
 def test_view_only_copy_refuses_every_change(client_and_base, monkeypatch):
     c, base = client_and_base
     monkeypatch.setenv("CRI_READ_ONLY", "1")

@@ -274,13 +274,15 @@ data; the finished results are packed into the image, so the online copy needs n
 
 1. Sign in at <https://dashboard.render.com> with GitHub.
 2. Choose **New > Blueprint** and connect the `Credit-Risk-Intelligence` repository.
-3. When asked for `CRI_APP_PASSWORD`, type a long password. Visitors need it to sign in.
-4. Choose **Deploy Blueprint** and wait for the service to show **Live**. Its address ends in `.onrender.com`.
+3. Choose **Deploy Blueprint** and wait for the service to show **Live**. Its address ends in `.onrender.com`.
+
+The online copy is open to everyone (`CRI_PUBLIC_DEMO=1` in the `Dockerfile`). To ask visitors for a
+password, set `CRI_PUBLIC_DEMO=0` and `CRI_APP_PASSWORD` in the service's environment settings.
 
 Every later `git push` to `main` rebuilds and updates the online copy.
 
 What to expect on the free plan: the app sleeps after 15 minutes without visitors and takes about a
-minute to wake up; after a sleep everyone signs in again. The online copy is **view-only**
+minute to wake up. The online copy is **view-only**
 (`CRI_READ_ONLY=1`): every page works, but uploads, new analysis runs and deletions are refused.
 Use the app on your own computer for those.
 
@@ -288,7 +290,7 @@ To try the same image on your own computer first (Docker Desktop must be running
 
 ```powershell
 docker build -t cri-demo .
-docker run --rm -p 8080:8000 -e CRI_APP_PASSWORD=try-it-out cri-demo
+docker run --rm -p 8080:8000 cri-demo
 ```
 
 Then open <http://localhost:8080>. Press Ctrl+C to stop.

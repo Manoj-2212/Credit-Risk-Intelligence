@@ -31,6 +31,7 @@ from cri.settings import Settings, load_database_settings, load_settings
 
 PASSWORD_ENV = "CRI_APP_PASSWORD"
 READ_ONLY_ENV = "CRI_READ_ONLY"
+PUBLIC_DEMO_ENV = "CRI_PUBLIC_DEMO"
 READ_ONLY_MESSAGE = ("This online copy is view-only. To upload data or run the analyses, "
                      "use the app on your own computer.")
 COOKIE = "cri_session"
@@ -75,12 +76,23 @@ def _view(key: str, settings: Settings) -> DatasetView:
 _SECRET = secrets.token_bytes(32)
 
 
-def _password() -> str | None:
-    return os.environ.get(PASSWORD_ENV) or None
+def _flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes")
 
 
 def _read_only() -> bool:
-    return os.environ.get(READ_ONLY_ENV, "").strip().lower() in ("1", "true", "yes")
+    return _flag(READ_ONLY_ENV)
+
+
+def is_public_demo() -> bool:
+    """Open to everyone without a password. Only a view-only copy can be: otherwise it is ignored."""
+    return _flag(PUBLIC_DEMO_ENV) and _read_only()
+
+
+def _password() -> str | None:
+    if is_public_demo():
+        return None
+    return os.environ.get(PASSWORD_ENV) or None
 
 
 def _token(password: str) -> str:
